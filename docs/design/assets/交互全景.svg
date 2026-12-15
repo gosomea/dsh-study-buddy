@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="860" viewBox="0 0 1280 860">
+<defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
+    <marker id="arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8250df"/></marker>
+  </defs>
+<rect x="0" y="0" width="1280" height="860" rx="0" fill="#f6f8fa" stroke="none"/>
+<text x="40" y="48" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="24" font-weight="700" fill="#1f2328">学习插件 · 交互全景</text>
+<text x="40" y="74" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="400" fill="#57606a">主线照常一问一答；从任意一轮或任意一句侧问，侧问在右侧学习地图里长成卡片；最后生成笔记。</text>
+<rect x="32" y="96" width="570" height="740" rx="16" fill="#ffffff" stroke="#d0d7de"/>
+<text x="56" y="128" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="16" font-weight="700" fill="#1f2328">主线对话</text>
+<text x="56" y="150" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="400" fill="#57606a">一问一答，不因侧问而中断</text>
+<rect x="52" y="168" width="530" height="90" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="64" y="180" width="36" height="22" rx="6" fill="#ddf4ff" stroke="none"/>
+<text x="82" y="196" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="700" fill="#0969da" text-anchor="middle">T3</text>
+<text x="110" y="196" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="600" fill="#1f2328">Q  燧原什么水平？</text>
+<text x="64" y="216" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#57606a">A</text>
+<text x="84" y="216" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">国产推理卡第一梯队，训练和超节点第二梯队</text>
+<rect x="480" y="226" width="88" height="24" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="524" y="243" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="600" fill="#0969da" text-anchor="middle">↗ 侧问</text>
+<circle cx="582" cy="210" r="4" fill="#0969da"/>
+<rect x="52" y="270" width="530" height="90" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="64" y="282" width="36" height="22" rx="6" fill="#ddf4ff" stroke="none"/>
+<text x="82" y="298" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="700" fill="#0969da" text-anchor="middle">T4</text>
+<text x="110" y="298" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="600" fill="#1f2328">Q  这些显卡的显存哪里来的？</text>
+<text x="64" y="318" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#57606a">A</text>
+<text x="84" y="318" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">显存绝大多数买国外；华为走自研 HBM 路线</text>
+<rect x="480" y="328" width="88" height="24" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="524" y="345" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="600" fill="#0969da" text-anchor="middle">↗ 侧问</text>
+<circle cx="582" cy="312" r="4" fill="#0969da"/>
+<rect x="52" y="372" width="530" height="90" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="64" y="384" width="36" height="22" rx="6" fill="#ddf4ff" stroke="none"/>
+<text x="82" y="400" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="700" fill="#0969da" text-anchor="middle">T5</text>
+<text x="110" y="400" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="600" fill="#1f2328">Q  具体的生态差距在哪里？</text>
+<text x="64" y="420" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#57606a">A</text>
+<text x="84" y="420" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">软件栈：同一模型要改多少、性能损失多少</text>
+<rect x="480" y="430" width="88" height="24" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="524" y="447" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="600" fill="#0969da" text-anchor="middle">↗ 侧问</text>
+<rect x="52" y="474" width="530" height="134" rx="12" fill="#ffffff" stroke="#0969da" stroke-width="1.5"/>
+<rect x="64" y="486" width="36" height="22" rx="6" fill="#ddf4ff" stroke="none"/>
+<text x="82" y="502" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="700" fill="#0969da" text-anchor="middle">T6</text>
+<text x="110" y="502" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="600" fill="#1f2328">Q  DSA 就是 DeepSeek Sparse Attention 吗？</text>
+<text x="64" y="528" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">A  不是。这里有两个同名的 DSA：</text>
+<rect x="64" y="540" width="280" height="26" rx="6" fill="#fff8c5" stroke="none"/>
+<text x="74" y="558" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="600" fill="#1f2328">DSA = Domain-Specific Architecture</text>
+<rect x="360" y="540" width="150" height="26" rx="13" fill="#0969da" stroke="none"/>
+<text x="435" y="558" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">↗ 引用并侧问</text>
+<text x="64" y="592" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="400" fill="#57606a">选中回答中的任意一句，也会出现同一条操作条</text>
+<circle cx="582" cy="540" r="4" fill="#0969da"/>
+<rect x="52" y="632" width="530" height="84" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-dasharray="4 4"/>
+<text x="68" y="658" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="700" fill="#1f2328">侧问不打断主线</text>
+<text x="68" y="680" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#57606a">侧问问答在独立线程里，主线的一问一答保持干净；</text>
+<text x="68" y="700" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#57606a">可继续追问、可重试、可删除，不会改动主线上下文。</text>
+<rect x="52" y="744" width="530" height="62" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="68" y="781" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="400" fill="#8c959f">继续提问…</text>
+<circle cx="548" cy="775" r="14" fill="#0969da"/>
+<text x="548" y="780" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">↑</text>
+<rect x="632" y="96" width="616" height="740" rx="16" fill="#ffffff" stroke="#d0d7de"/>
+<text x="656" y="128" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="16" font-weight="700" fill="#1f2328">学习伴侣 Tab · 右侧地图栏</text>
+<rect x="1096" y="110" width="74" height="26" rx="13" fill="#ddf4ff" stroke="none"/>
+<text x="1133" y="127" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="middle">学习地图</text>
+<rect x="1178" y="110" width="46" height="26" rx="13" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="1201" y="127" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="400" fill="#57606a" text-anchor="middle">笔记</text>
+<text x="656" y="152" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="400" fill="#57606a">主线在左 · 卡片在右 · 连线 = 锚定关系</text>
+<path d="M582,210 C620,210 662,210 698,214" fill="none" stroke="#0969da" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M582,312 C630,312 662,400 698,420" fill="none" stroke="#0969da" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M582,540 C632,540 664,566 698,575" fill="none" stroke="#0969da" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="700" y="176" width="250" height="186" rx="12" fill="#ffffff" stroke="#0969da" stroke-width="1.5"/>
+<rect x="712" y="188" width="34" height="20" rx="6" fill="#ddf4ff" stroke="none"/>
+<text x="729" y="202" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11" font-weight="700" fill="#0969da" text-anchor="middle">T3</text>
+<text x="754" y="202" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="400" fill="#57606a">锚定整轮</text>
+<rect x="902" y="188" width="14" height="14" rx="3" fill="#1a7f37" stroke="none"/>
+<path d="M906,195 l3,3 l5,-6" fill="none" stroke="#ffffff" stroke-width="2"/>
+<text x="921" y="200" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="600" fill="#1a7f37">收入</text>
+<text x="712" y="236" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="14" font-weight="700" fill="#1f2328">燧原走的 DSA 是什么？</text>
+<text x="712" y="260" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">领域专用架构，与通用 GPGPU</text>
+<text x="712" y="278" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">相对；不是只能跑大模型</text>
+<line x1="712" y1="292" x2="938" y2="292" stroke="#d8dee4"/>
+<text x="712" y="312" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="600" fill="#1f2328">Q  和 GPU 有什么区别？</text>
+<text x="712" y="330" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="400" fill="#57606a">A  峰值算力更高，可移植性差</text>
+<text x="712" y="350" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11" font-weight="600" fill="#0969da">含 1 条追问 · 点击展开</text>
+<rect x="700" y="382" width="250" height="130" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="712" y="394" width="34" height="20" rx="6" fill="#ddf4ff" stroke="none"/>
+<text x="729" y="408" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11" font-weight="700" fill="#0969da" text-anchor="middle">T4</text>
+<text x="754" y="408" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="400" fill="#57606a">锚定整轮</text>
+<rect x="902" y="394" width="14" height="14" rx="3" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="921" y="406" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="400" fill="#57606a">收入</text>
+<text x="712" y="440" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="14" font-weight="700" fill="#1f2328">HBM 为什么难扩产？</text>
+<text x="712" y="462" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">多层堆叠、良率与设备禁令</text>
+<text x="712" y="480" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">是主要瓶颈</text>
+<text x="712" y="502" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11" font-weight="600" fill="#0969da">1 条追问 · 点击展开</text>
+<rect x="700" y="532" width="250" height="130" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="712" y="544" width="34" height="20" rx="6" fill="#ddf4ff" stroke="none"/>
+<text x="729" y="558" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11" font-weight="700" fill="#0969da" text-anchor="middle">T6</text>
+<text x="754" y="558" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="400" fill="#57606a">锚定整轮</text>
+<rect x="902" y="544" width="14" height="14" rx="3" fill="#1a7f37" stroke="none"/>
+<path d="M906,551 l3,3 l5,-6" fill="none" stroke="#ffffff" stroke-width="2"/>
+<text x="921" y="556" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="600" fill="#1a7f37">收入</text>
+<text x="712" y="590" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="14" font-weight="700" fill="#1f2328">两个同名的 DSA 怎么区分？</text>
+<text x="712" y="612" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">① Domain-Specific Architecture</text>
+<text x="712" y="630" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">② DeepSeek Sparse Attention</text>
+<text x="712" y="652" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11" font-weight="600" fill="#0969da">含 2 条追问 · 点击展开</text>
+<rect x="968" y="204" width="256" height="158" rx="12" fill="#ffffff" stroke="#8250df" stroke-width="1.3" stroke-dasharray="5 4"/>
+<rect x="980" y="216" width="92" height="20" rx="6" fill="#f3ebff" stroke="none"/>
+<text x="1026" y="230" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11" font-weight="600" fill="#8250df" text-anchor="middle">↳ 来自卡片 A</text>
+<rect x="1176" y="216" width="14" height="14" rx="3" fill="#1a7f37" stroke="none"/>
+<path d="M1180,223 l3,3 l5,-6" fill="none" stroke="#ffffff" stroke-width="2"/>
+<text x="1195" y="228" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="600" fill="#1a7f37">收入</text>
+<text x="980" y="264" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="14" font-weight="700" fill="#1f2328">DSA 只能跑大模型吗？</text>
+<text x="980" y="290" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">不是；领域专用≠固定功能，</text>
+<text x="980" y="308" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328">牺牲的是可移植性</text>
+<line x1="980" y1="322" x2="1212" y2="322" stroke="#d8dee4"/>
+<text x="980" y="344" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11" font-weight="400" fill="#57606a">从卡片 A 的回答里再侧问</text>
+<path d="M950,300 L966,300" fill="none" stroke="#8250df" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arrp)"/>
+<line x1="656" y1="700" x2="1224" y2="700" stroke="#d8dee4"/>
+<rect x="656" y="716" width="132" height="40" rx="10" fill="#0969da" stroke="none"/>
+<text x="722" y="742" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">生成笔记</text>
+<text x="806" y="732" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="600" fill="#1f2328">直接模板渲染（默认 · 无 agent）</text>
+<text x="806" y="754" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="400" fill="#57606a">可选：agent 整理成讲义</text>
+<text x="806" y="776" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="400" fill="#57606a">两条路径写入同一个版本目录</text>
+<line x1="656" y1="810" x2="686" y2="810" stroke="#0969da" stroke-width="1.6"/>
+<text x="694" y="814" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11" font-weight="400" fill="#57606a">主线轮 → 卡片锚定</text>
+<line x1="880" y1="810" x2="910" y2="810" stroke="#8250df" stroke-width="1.4" stroke-dasharray="3 3"/>
+<text x="918" y="814" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11" font-weight="400" fill="#57606a">卡片内引用 → 子卡片</text>
+</svg>

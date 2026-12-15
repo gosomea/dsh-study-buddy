@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900">
+<defs>
+  <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker>
+  <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
+  <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8250df"/></marker>
+</defs>
+<rect x="0" y="0" width="1400" height="900" rx="0" fill="#f6f8fa" stroke="none"/>
+<text x="40" y="52" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="24" font-weight="700" fill="#1f2328">侧问 · 一次完整交互的时序</text>
+<text x="40" y="78" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="400" fill="#57606a">侧问不打断主线：新建一条独立线程，锚点记录在 StudyMap 里；追问在线程内继续，不产生新连线。</text>
+<rect x="74" y="104" width="152" height="34" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="150" y="126" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="middle">用户</text>
+<line x1="150" y1="138" x2="150" y2="856" stroke="#b6c2cf" stroke-width="1.2" stroke-dasharray="4 5"/>
+<rect x="364" y="104" width="152" height="34" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="440" y="126" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="middle">主线会话</text>
+<line x1="440" y1="138" x2="440" y2="856" stroke="#b6c2cf" stroke-width="1.2" stroke-dasharray="4 5"/>
+<rect x="624" y="104" width="152" height="34" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="700" y="126" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="middle">插件 Host</text>
+<line x1="700" y1="138" x2="700" y2="856" stroke="#b6c2cf" stroke-width="1.2" stroke-dasharray="4 5"/>
+<rect x="904" y="104" width="152" height="34" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="980" y="126" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="middle">侧问线程</text>
+<line x1="980" y1="138" x2="980" y2="856" stroke="#b6c2cf" stroke-width="1.2" stroke-dasharray="4 5"/>
+<rect x="1164" y="104" width="152" height="34" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="1240" y="126" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="middle">学习地图</text>
+<line x1="1240" y1="138" x2="1240" y2="856" stroke="#b6c2cf" stroke-width="1.2" stroke-dasharray="4 5"/>
+<line x1="150" y1="178" x2="440" y2="178" stroke="#57606a" stroke-width="1.6" marker-end="url(#g)"/>
+<text x="295" y="169" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="500" fill="#57606a" text-anchor="middle">① 在 T4 回答上点「侧问」或选中一句</text>
+<line x1="440" y1="214" x2="700" y2="214" stroke="#57606a" stroke-width="1.6" marker-end="url(#g)"/>
+<text x="570" y="205" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="500" fill="#57606a" text-anchor="middle">② 请求：锚定 turn=4, seq=.., 引用句?</text>
+<rect x="602" y="236" width="196" height="64" rx="10" fill="#ddf4ff" stroke="#0969da"/>
+<text x="614" y="256" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="700" fill="#0a3069">StudyMap 记录</text>
+<text x="614" y="275" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.8" font-weight="400" fill="#57606a">anchor: turn 4 / seq 259</text>
+<text x="614" y="292" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.8" font-weight="400" fill="#57606a">cardId, childSessionId</text>
+<line x1="700" y1="330" x2="980" y2="330" stroke="#0969da" stroke-width="1.6" marker-end="url(#b)"/>
+<text x="840" y="321" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="500" fill="#0969da" text-anchor="middle">③ 新建侧问线程：fork 到锚点轮为默认路径</text>
+<rect x="870" y="352" width="220" height="74" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="882" y="372" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="700" fill="#1f2328">fork 路径：前缀已有完整历史，首条消息即侧问</text>
+<text x="882" y="408" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.8" font-weight="400" fill="#57606a">另可选摘要线程：带专题目录 + 锚定轮全文</text>
+<text x="882" y="425" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.8" font-weight="400" fill="#57606a">两条路径共用同一个锚点与卡片</text>
+<line x1="980" y1="470" x2="700" y2="470" stroke="#0969da" stroke-width="1.6" marker-end="url(#b)"/>
+<text x="840" y="461" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="500" fill="#0969da" text-anchor="middle">④ 回答完成，投影提取 {Q,A}</text>
+<line x1="700" y1="506" x2="1240" y2="506" stroke="#0969da" stroke-width="1.6" marker-end="url(#b)"/>
+<text x="970" y="497" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="500" fill="#0969da" text-anchor="middle">⑤ 卡片出现，连线到 T4</text>
+<rect x="1130" y="528" width="220" height="62" rx="10" fill="#ddf4ff" stroke="#0969da"/>
+<text x="1142" y="548" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="700" fill="#0a3069">卡片</text>
+<text x="1142" y="567" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.8" font-weight="400" fill="#57606a">问题 + 结论摘要</text>
+<text x="1142" y="584" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.8" font-weight="400" fill="#57606a">可展开 / 收入 / 标签</text>
+<line x1="150" y1="626" x2="980" y2="626" stroke="#57606a" stroke-width="1.6" marker-end="url(#g)"/>
+<text x="565" y="617" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="500" fill="#57606a" text-anchor="middle">⑥ 在卡片里继续追问（同一条线程）</text>
+<line x1="980" y1="662" x2="700" y2="662" stroke="#57606a" stroke-width="1.6" marker-end="url(#g)"/>
+<text x="840" y="653" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="500" fill="#57606a" text-anchor="middle">⑦ 追问完成，更新卡片</text>
+<line x1="700" y1="698" x2="1240" y2="698" stroke="#57606a" stroke-width="1.6" marker-end="url(#g)"/>
+<text x="970" y="689" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="500" fill="#57606a" text-anchor="middle">⑧ 卡片追加 Q2/A2，不新增连线</text>
+<line x1="150" y1="760" x2="1240" y2="760" stroke="#57606a" stroke-width="1.6" marker-end="url(#g)"/>
+<text x="695" y="751" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="500" fill="#57606a" text-anchor="middle">⑨ 选中卡片里的一句 →「再侧问」</text>
+<rect x="1130" y="782" width="220" height="62" rx="10" fill="#f3ebff" stroke="#8250df"/>
+<text x="1142" y="802" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="700" fill="#4c2889">子卡片（父 = 卡片 A）</text>
+<text x="1142" y="821" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.8" font-weight="400" fill="#57606a">锚点是卡片 A 的某条消息</text>
+<text x="1142" y="838" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.8" font-weight="400" fill="#57606a">连线只在卡片之间局部出现</text>
+<line x1="1240" y1="872" x2="700" y2="872" stroke="#8250df" stroke-width="1.6" marker-end="url(#p)"/>
+<text x="970" y="863" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="500" fill="#8250df" text-anchor="middle">⑩ 记录父子关系（紫色连线）</text>
+<rect x="40" y="690" width="250" height="60" rx="10" fill="#fff8c5" stroke="none"/>
+<text x="54" y="712" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="700" fill="#7d4e00">续问不需要新连线</text>
+<text x="54" y="730" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.8" font-weight="400" fill="#7d4e00">卡片内问答 = 同一条线程里的消息</text>
+<text x="54" y="747" font-family="Hiragino Sans GB, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.8" font-weight="400" fill="#7d4e00">只有「再侧问」才生成子卡片</text>
+</svg>
