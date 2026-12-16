@@ -1,3 +1,4 @@
 - insert:
+    # Host plugin: session tree, nested side-question forks, notes.
     - id: study-buddy
       name: dsh-study-buddy

@@ -1,0 +1,12 @@
+# Study preset: a learning-oriented preset that can call study_generate_note.
+- insert:
+    - id: preset-study
+      name: "@deepseek-ai/dsh-agent-preset"
+      config:
+        id: study
+        name: Study
+        description: 学习模式：侧问出会话树，并可调用 study_generate_note 生成笔记。
+        order: 40
+        plugins:
+          - id: study-buddy-preset-content
+            name: dsh-study-buddy/preset

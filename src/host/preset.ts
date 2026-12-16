@@ -1,12 +1,15 @@
-/** Study preset: a learning-oriented composition with a note-generation tool. */
+/** Study preset content plugin: learning-oriented system prompt + note-generation tool. */
 import type { Context } from "@deepseek-ai/cordis"
-import type {} from "@deepseek-ai/dsh-agent-preset-registry"
 import type {} from "@deepseek-ai/dsh-system-prompt"
-import type { StudyService } from "./service.ts"
+import type {} from "@deepseek-ai/dsh-tools"
 import { registerStudyNoteTool } from "./tool.ts"
+import type { StudyService } from "./service.ts"
 
 /** Preset id offered when creating a study session. */
 export const STUDY_PRESET_ID = "study"
+
+/** Required services for the preset content plugin. */
+export const inject = ["tools", "systemPrompt"]
 
 const STUDY_PROMPT =
   "You are a study companion. Help the user learn by answering clearly and encouraging follow-up side questions "
@@ -14,41 +17,22 @@ const STUDY_PROMPT =
   + "call the study_generate_note tool to turn the whole session tree (the main conversation and every side-question "
   + "branch) into a Markdown/HTML note in the workspace."
 
-/**
- * Register the Study preset: a learning-oriented system prompt plus the note tool.
- * The preset mounts these only inside sessions that select it.
- * @param ctx - Host context.
- * @param service - Study service the note tool delegates to.
- * @returns Disposer.
- */
-export function registerStudyPreset(ctx: Context, service: StudyService): () => void {
-  const presets = ctx.get("agentPresets")
-  if (presets === undefined) return () => {}
-  let disposed = false
-  let disposeRegistration: (() => void) | undefined
-  void presets.register({
-    id: STUDY_PRESET_ID,
-    name: "Study",
-    description: "Learn with side-question branches and generate notes from the session tree.",
-    plugins: [
-      {
-        name: "study-buddy-preset-content",
-        apply(childCtx: Context) {
-          childCtx.systemPrompt.section({
-            name: "study-buddy",
-            order: 500,
-            text: STUDY_PROMPT,
-          })
-          childCtx.effect(() => registerStudyNoteTool(childCtx, service), "study-buddy: note tool")
-        },
-      },
-    ],
-  } as never).then(dispose => {
-    if (disposed) dispose()
-    else disposeRegistration = dispose
-  }).catch(() => { /* preset registration is best effort */ })
-  return () => {
-    disposed = true
-    disposeRegistration?.()
-  }
+let serviceRef: StudyService | undefined
+
+/** Provide the StudyService the preset note tool delegates to. */
+export function provideStudyService(service: StudyService): void {
+  serviceRef = service
+}
+
+/** Activate the Study preset content: learning system prompt + study_generate_note tool. */
+export function apply(ctx: Context): void {
+  ctx.systemPrompt.section({
+    name: "study-buddy",
+    order: 500,
+    text: STUDY_PROMPT,
+  })
+  ctx.effect(() => {
+    if (serviceRef === undefined) return () => {}
+    return registerStudyNoteTool(ctx, serviceRef)
+  }, "study-buddy: note tool")
 }

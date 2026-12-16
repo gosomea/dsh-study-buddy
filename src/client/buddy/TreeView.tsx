@@ -1,12 +1,19 @@
 /** TreeView: the session-tree sub-view with a horizontal SVG-connected tree. */
 import { useMemo } from "react"
 import type { SessionId } from "@deepseek-ai/dsh-session/types"
-import type { StudyTreeView } from "../../contract/types.ts"
+import type { StudyNode, StudyTreeView } from "../../contract/types.ts"
 import type { BuddyShared } from "./BuddyPage.tsx"
 import { layoutTree, edgePath } from "../tree/layout.ts"
 import { NodeCard } from "../tree/NodeCard.tsx"
 import { IconPlus, IconRefresh } from "../icons.tsx"
 import { studyApi } from "../api.ts"
+
+/** Hide draft (not-yet-asked) nodes from the tree so an empty side-ask never shows a node. */
+function visibleTree(tree: StudyTreeView): StudyTreeView["tree"] {
+  const draftIds = new Set(Object.values(tree.nodes).filter(n => n.status === "draft").map(n => n.id))
+  if (draftIds.size === 0) return tree.tree
+  return { ...tree.tree, nodes: tree.tree.nodes.filter(n => !draftIds.has(n.id)) }
+}
 
 export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, collapsed, onToggleCollapsed, onCollapseAll, onExpandAll }: {
   tree: StudyTreeView
@@ -19,11 +26,11 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
   onCollapseAll: () => void
   onExpandAll: () => void
 }) {
-  const layout = useMemo(() => layoutTree(tree.tree, collapsed), [tree, collapsed])
+  const shownTree = useMemo(() => visibleTree(tree), [tree])
+  const layout = useMemo(() => layoutTree(shownTree, collapsed), [shownTree, collapsed])
   const active = activeNodeId ?? tree.tree.rootNodeId
 
   const onSideAskRoot = async (): Promise<void> => {
-    // Fork from the root's latest completed turn.
     const mainline = await studyApi.mainline(sessionId)
     const last = mainline.turns.at(-1)
     if (last === undefined) { shared.toast.show("主会话还没有问答，先在主会话里问一个问题。"); return }
@@ -36,11 +43,11 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
     openNode(created.node.id)
   }
 
-  if (tree.tree.nodes.length <= 1) {
+  if (shownTree.nodes.length <= 1) {
     return (
       <div className="sb-center">
         <div>还没有侧问。</div>
-        <div>在主会话回答旁点“侧问”，或点下方 ＋。</div>
+        <div>在主会话回答旁点“侧问”，或选中一句话“详细追问”。</div>
         <button className="sb-path-item" onClick={() => { void onSideAskRoot() }}><IconPlus size={14} /> 侧问</button>
       </div>
     )
@@ -63,7 +70,7 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
           </svg>
           {layout.nodes.map(placed => (
             <NodeCard key={placed.node.id} placed={placed} view={tree.nodes[placed.node.id]} active={placed.node.id === active}
-              collapsed={collapsed.has(placed.node.id)} hasChildren={tree.tree.nodes.some(n => n.parentNodeId === placed.node.id)}
+              collapsed={collapsed.has(placed.node.id)} hasChildren={shownTree.nodes.some(n => n.parentNodeId === placed.node.id)}
               onOpen={() => openNode(placed.node.id)} onToggle={() => onToggleCollapsed(placed.node.id, !collapsed.has(placed.node.id))} />
           ))}
         </div>
@@ -71,3 +78,6 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
     </div>
   )
 }
+
+export { visibleTree as visibleStudyTree }
+export type { StudyNode }

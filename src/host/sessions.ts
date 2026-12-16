@@ -74,7 +74,7 @@ export async function forkNestedSideSession(ctx: Context, input: {
     const presets = ctx.get("agentPresets")
     const agentPreset = presets === undefined
       ? undefined
-      : (await presets.resolve(observation.projections?.values.agentPreset ?? undefined)).id
+      : (await presets.resolve((observation.projections?.values as Record<string, string | undefined> | undefined)?.agentPreset)).id
     await ctx.agents.create({
       sessionId: childId,
       seed,

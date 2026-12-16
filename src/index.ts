@@ -11,7 +11,7 @@ import { resolveConfig } from "./config.ts"
 import type { StudyBuddyConfig } from "./config.ts"
 import { registerStudyRoutes } from "./host/routes.ts"
 import { StudyService } from "./host/service.ts"
-import { registerStudyPreset } from "./host/preset.ts"
+import { provideStudyService } from "./host/preset.ts"
 import { workspaceRootOfPath, workspaceRootOfSession } from "./host/workspace.ts"
 
 export { Config } from "./config.ts"
@@ -35,6 +35,7 @@ export function apply(ctx: Context, config: Partial<Record<keyof StudyBuddyConfi
     return workspaceRootOfSession(ctx, sessionId)
   })
   ctx.effect(() => registerStudyRoutes(ctx.webServer, service), "study-buddy: routes")
-  ctx.effect(() => registerStudyPreset(ctx, service), "study-buddy: preset")
+  // Provide the service to the declaratively-registered Study preset content plugin.
+  provideStudyService(service)
   void workspaceRootOfPath
 }
