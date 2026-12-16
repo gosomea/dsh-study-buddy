@@ -9,7 +9,7 @@
 ### 本地检查（通过）
 
 - `pnpm check`（tsc --noEmit）：0 错误。
-- `pnpm test`（vitest run）：3 个测试文件、20 个测试全部通过（tree/corpus/layout）。
+- `pnpm test`（vitest run）：5 个测试文件、25 个测试全部通过（tree/corpus/layout/settings/preset-prompt）。
 - `pnpm build`：通过，产出 `lib/index.js`（48.9 kB）、`lib/client.js`（52.9 kB）、`lib/types`。
 
 ### 隔离环境
@@ -49,10 +49,11 @@
 
 - **study preset + `study_generate_note` 工具（已验证）**：preset 的 `apply` 先于 host 插件 `apply` 调用，导致 tool 未注册；改为 `provideStudyService` 时就绪后补注册。模型在 Study 模式下实际调用 `study_generate_note`（`tool/call` + `tool/result`，返回 versionId 并写入 `.study/notes/.../note.md/html`）。
 - **设置**（已验证）：改为工作区 `.study/settings.json`，`GET/PATCH /study-buddy/v1/settings/<sessionId>`；`presetPrompt` 动态进入 Study preset 的 system prompt；`templateDir`/`notesDir`/`defaultIncludeAll` 在生成笔记时读取；`readOnlyNodes` 在 fork 节点时应用 `permissionPresets.set(session,'read-only')`。
-- **笔记生成（direct）**（已验证）：`POST /notes/<sid> {action:'direct'}` 写入版本目录（note.md/note.html），内容含主线轮次+追问节点。
+- **笔记生成 direct + agent**（已验证）：`POST /notes/<sid> {action:'direct'|'agent'}` 均写入版本目录（note.md/note.html）；浏览器 Notes 子视图列出 5 个版本、点版本可预览 Markdown 内容。
+- **设置子视图**（浏览器已验证）：显示全部设置项；勾选并保存后 `.study/settings.json` 落盘（defaultIncludeAll=true）。
 - **requestKey 幂等**：`createNode` 同一 requestKey 返回已建节点（服务端实现）。
 - **节点重命名**：`ChatView` 节点条增加重命名按钮（prompt 输入，PATCH title）。
-- 尚未验证：agent 讲义化、笔记子视图内生成/预览（原生文件预览打开）、窄屏、深色主题、卸载清理（HMR）、多标签页；选文到节点的完整点击链（按钮已确认存在，引用进输入框未在真实多点操作中确认）。
+- 尚未验证：原生文件预览打开笔记、窄屏、深色主题、卸载清理（HMR）、多标签页；选文到节点的完整点击链（按钮已确认存在，引用进输入框未在真实多点操作中确认）。
 
 ---
 
