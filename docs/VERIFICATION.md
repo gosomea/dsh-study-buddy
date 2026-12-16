@@ -9,7 +9,7 @@
 ### 本地检查（通过）
 
 - `pnpm check`（tsc --noEmit）：0 错误。
-- `pnpm test`（vitest run）：5 个测试文件、25 个测试全部通过（tree/corpus/layout/settings/preset-prompt）。
+- `pnpm test`（vitest run）：6 个测试文件、27 个测试全部通过（tree/corpus/layout/settings/preset-prompt/preset-service）。
 - `pnpm build`：通过，产出 `lib/index.js`（48.9 kB）、`lib/client.js`（52.9 kB）、`lib/types`。
 
 ### 隔离环境
@@ -53,7 +53,13 @@
 - **设置子视图**（浏览器已验证）：显示全部设置项；勾选并保存后 `.study/settings.json` 落盘（defaultIncludeAll=true）。
 - **requestKey 幂等**：`createNode` 同一 requestKey 返回已建节点（服务端实现）。
 - **节点重命名**：`ChatView` 节点条增加重命名按钮（prompt 输入，PATCH title）。
-- 尚未验证：原生文件预览打开笔记、窄屏、深色主题、卸载清理（HMR）、多标签页；选文到节点的完整点击链（按钮已确认存在，引用进输入框未在真实多点操作中确认）。
+- **原生文件预览**（已验证）：Notes 子视图点“打开 Markdown” → 右侧栏打开 `note.md` 页签（原生 documentpreview，Markdown 渲染）。实现用 `dsh-util-workspace-path` 的 `fileAddressFor` + `ctx.sidebarRight.openResourceIn`；该 util 在官方 client 构建里是 INLINE_SAFE，已改为内联进本插件浏览器产物。
+- **窄屏**（已验证）：720×800 视口下 Buddy 页可见、树卡片可读、页面无横向溢出、无报错；DSH 右侧栏在 <768px 自动全屏，页签栏已加 flex-wrap。
+- **深色主题**（已验证）：`colorScheme: dark` 下 `.sb-page` 背景 `rgb(21,21,23)`、文字 `rgb(249,250,251)`，来自主题 token；无字面色。
+- **树自动滚动**：切换节点/布局变化时把当前节点滚到可视区中心。
+- **卸载清理**：注册均在 `ctx.effect`/`ctx.slots.inject` 内；新增 `clearStudyService` 在 host 卸载时清空模块级 service；`preset-service` 单测覆盖 provide/clear 对称。
+- **多标签页**：UI 状态存 `study-buddy.ui.<sessionId>`（localStorage），多标签页最后写入胜出；不阻塞，记录为已知行为。
+- 尚未验证：HMR 真实热重载（未在运行宿主触发插件热替换）；选文到节点的完整点击链（按钮已确认存在，引用进输入框未在真实多点操作中确认）。
 
 ---
 
