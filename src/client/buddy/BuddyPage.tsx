@@ -15,6 +15,7 @@ export interface BuddyShared {
   ctx: Context
   revision: { getSnapshot(): number; subscribe(l: () => void): () => void; bump(): void }
   toast: { show(message: string, tone?: "success"): void; clear(): void }
+  sideAskTarget: { getSnapshot(): { nodeId: string } | undefined; subscribe(l: () => void): () => void; set(nodeId: string): void; clear(): void }
 }
 
 export type BuddyViewId = "chat" | "tree" | "notes" | "settings"
@@ -49,6 +50,17 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
   const [loading, setLoading] = useState(true)
 
   useEffect(() => { setUi(readUi(sessionId)) }, [sessionId])
+
+  // A new side-ask focuses the chat sub-view on the new node.
+  useEffect(() => {
+    return shared.sideAskTarget.subscribe(() => {
+      const target = shared.sideAskTarget.getSnapshot()
+      if (target !== undefined) {
+        setUi(prev => ({ ...prev, activeView: "chat", activeNodeId: target.nodeId }))
+        shared.sideAskTarget.clear()
+      }
+    })
+  }, [shared])
 
   useEffect(() => {
     try { localStorage.setItem(`study-buddy.ui.${sessionId}`, JSON.stringify(ui)) } catch { /* ignore */ }

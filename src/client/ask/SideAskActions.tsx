@@ -46,9 +46,9 @@ async function createSideAsk(shared: BuddyShared, currentSessionId: string, mess
   })
   void messageId
   shared.ctx.sidebarRight.openTabIn(rootSession as never, "study-buddy")
+  shared.sideAskTarget.set(created.node.id)
   shared.revision.bump()
   shared.toast.show("已创建侧问节点", "success")
-  void created
 }
 
 export function SideAskAction(props: PropsRuntime<"conversation.chat.assistant-actions"> & { shared: BuddyShared }) {

@@ -57,6 +57,25 @@ export interface ToastState {
   tone?: 'success'
 }
 
+/** Pending side-ask navigation target: which node the Buddy chat view should focus. */
+export interface SideAskTargetStore {
+  getSnapshot(): { nodeId: string } | undefined
+  subscribe(listener: () => void): () => void
+  set(nodeId: string): void
+  clear(): void
+}
+
+/** Create the pending side-ask target store. */
+export function createSideAskTargetStore(): SideAskTargetStore {
+  const store = createSnapshotStore<{ nodeId: string } | undefined>(undefined)
+  return {
+    getSnapshot: store.getSnapshot,
+    subscribe: store.subscribe,
+    set: (nodeId) => { store.set({ nodeId }) },
+    clear: () => { store.set(undefined) },
+  }
+}
+
 /** Root-level toast store; one toast shows at a time. */
 export interface ToastStore {
   getSnapshot(): ToastState | undefined

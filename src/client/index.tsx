@@ -11,7 +11,7 @@ import { BuddyPage, type BuddyShared } from "./buddy/BuddyPage.tsx"
 import { BuddyConversation } from "./buddy/EmbeddedChat.tsx"
 import { SideAskAction, SelectionAskAction } from "./ask/SideAskActions.tsx"
 import { IconAsk } from "./icons.tsx"
-import { createRevisionStore, createToastStore } from "./store.ts"
+import { createRevisionStore, createToastStore, createSideAskTargetStore } from "./store.ts"
 
 declare module "@deepseek-ai/dsh-api-session-controller/client" {
   interface SessionReferenceSourceMap { studyBuddy: unknown }
@@ -34,7 +34,8 @@ export const inject = [
 export function apply(ctx: Context): void {
   const revision = createRevisionStore()
   const toast = createToastStore()
-  const shared: BuddyShared = { ctx, revision, toast }
+  const sideAskTarget = createSideAskTargetStore()
+  const shared: BuddyShared = { ctx, revision, toast, sideAskTarget }
 
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: BUDDY_KIND,
