@@ -155,6 +155,27 @@ export function registerStudyRoutes(
         return
       }
 
+      // GET/PATCH /settings/<mainSessionId>
+      if (resource === "settings" && parts.length === 4) {
+        const sessionId = part(parts, 3)
+        if (req.method === "GET") {
+          sendJson(res, 200, { settings: await service.readSettingsFor(sessionId) })
+          return
+        }
+        if (req.method === "PATCH") {
+          assertJsonRequest(req)
+          const body = await readJson<Record<string, unknown>>(req)
+          const patch: Record<string, unknown> = {}
+          for (const key of ["defaultIncludeAll", "readOnlyNodes", "presetPrompt", "templateDir", "notesDir"] as const) {
+            if (key in body) patch[key] = body[key]
+          }
+          sendJson(res, 200, { settings: await service.updateSettingsFor(sessionId, patch as never) })
+          return
+        }
+        methodNotAllowed(res, "GET, PATCH")
+        return
+      }
+
       // GET /notes/<mainSessionId>/<versionId>
       if (resource === "notes" && parts.length === 5) {
         if (!requireMethod(req, res, ["GET"])) return

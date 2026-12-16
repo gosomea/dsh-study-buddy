@@ -56,6 +56,8 @@ export async function forkNestedSideSession(ctx: Context, input: {
   parentSessionId: string
   atSeq: number
   title: string
+  /** Apply the read-only permission preset to the new child (side questions default to read-only). */
+  readOnly?: boolean
 }): Promise<{ sessionId: string }> {
   const parentId = input.parentSessionId as SessionId
   const observation = await ctx.sessionQuery.observeSession(parentId)
@@ -97,6 +99,9 @@ export async function forkNestedSideSession(ctx: Context, input: {
       setup: async (agentCtx, agent) => {
         agent.inbox.clear()
         if (presets !== undefined && agentPreset !== undefined) await presets.mount(agentCtx, agentPreset)
+        if (input.readOnly === true) {
+          try { agentCtx.get("permissionPresets")?.set(agent.session, "read-only") } catch { /* best effort */ }
+        }
         const titles = agentCtx.get("sessionTitle")
         if (titles !== undefined) {
           try { titles.rename(agent.session, input.title) } catch { /* best effort */ }

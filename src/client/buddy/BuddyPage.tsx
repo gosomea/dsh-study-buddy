@@ -97,7 +97,7 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
       }} onCollapseAll={() => patchUi({ collapsed: tree.tree.nodes.filter(n => n.id !== tree.tree.rootNodeId).map(n => n.id) })} onExpandAll={() => patchUi({ collapsed: [] })} />
     }
     if (ui.activeView === "notes") return <NotesView sessionId={sessionId} shared={shared} />
-    return <SettingsView shared={shared} />
+    return <SettingsView sessionId={sessionId} shared={shared} />
   }, [loading, error, tree, ui, sessionId, shared, activeNodeId])
 
   return (

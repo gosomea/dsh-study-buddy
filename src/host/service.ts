@@ -14,6 +14,8 @@ import { renderAgentSource, renderDirect } from "../core/note.ts"
 import { StudyStore } from "../core/store.ts"
 import { childrenOf, findNode, preOrder, subtreeIds } from "../core/tree.ts"
 import { loadTemplates } from "../core/templates.ts"
+import { readSettings, writeSettings } from "../core/settings.ts"
+import type { StudySettings } from "../contract/types.ts"
 import { forkNestedSideSession, readSessionEvents, readSessionTitle, sessionExists } from "./sessions.ts"
 import { generateAgentSource } from "./agent.ts"
 
@@ -125,14 +127,19 @@ export class StudyService {
   async createNode(mainSessionId: string, request: CreateNodeRequest): Promise<StudyNode> {
     return this.serialize(`tree:${mainSessionId}`, async () => {
       const { tree, workspace } = await this.readTree(mainSessionId)
+      // Idempotency: the same requestKey returns the already-created node, never a second fork.
+      const existing = tree.nodes.find(node => node.requestKey === request.requestKey)
+      if (existing !== undefined) return existing
       const parent = findNode(tree, request.parentNodeId)
       if (parent === undefined) throw new StudyServiceError(`parent node "${request.parentNodeId}" not found`, 404)
       validateAnchor(request.anchor)
       const title = request.title?.trim() || request.anchor.quote?.slice(0, 60) || `第 ${request.anchor.turn} 轮的侧问`
+      const settings = await readSettings(workspace)
       const child = await forkNestedSideSession(this.ctx, {
         parentSessionId: String(parent.sessionId),
         atSeq: request.anchor.seq,
         title,
+        readOnly: settings.readOnlyNodes,
       })
       const now = new Date().toISOString()
       const node: StudyNode = {
@@ -140,6 +147,7 @@ export class StudyService {
         sessionId: child.sessionId as StudyNode["sessionId"],
         parentNodeId: parent.id,
         anchor: request.anchor,
+        requestKey: request.requestKey,
         ...(request.title === undefined ? {} : { title: request.title }),
         included: true,
         createdAt: now,
@@ -182,6 +190,16 @@ export class StudyService {
 
   // ---- mainline ----
 
+  /** Read the workspace settings for a session's workspace. */
+  async readSettingsFor(sessionId: string): Promise<StudySettings> {
+    return readSettings(await this.rootOf(sessionId))
+  }
+
+  /** Merge and persist workspace settings for a session's workspace. */
+  async updateSettingsFor(sessionId: string, patch: Partial<StudySettings>): Promise<StudySettings> {
+    return writeSettings(await this.rootOf(sessionId), patch)
+  }
+
   /** Extract the main conversation's turns for reference. */
   async readMainline(mainSessionId: string): Promise<{ turns: ExtractedTurn[]; title: string }> {
     const events = await readSessionEvents(this.ctx, mainSessionId)
@@ -223,20 +241,24 @@ export class StudyService {
   /** Generate a new note version directly from templates (no model). */
   async generateDirect(mainSessionId: string, options: { includeAll?: boolean } = {}): Promise<StudyGenerateNoteResult> {
     const workspace = await this.rootOf(mainSessionId)
-    const corpus = await this.buildCorpusFor(mainSessionId, options)
-    const templates = await loadTemplates(join(workspace, this.config.templateDir), true)
+    const settings = await readSettings(workspace)
+    const mergedOptions = { includeAll: options.includeAll ?? settings.defaultIncludeAll }
+    const corpus = await this.buildCorpusFor(mainSessionId, mergedOptions)
+    const templates = await loadTemplates(join(workspace, settings.templateDir), true)
     const rendered = renderDirect(corpus, templates)
-    return this.writeVersion(workspace, mainSessionId, corpus, "direct", "", rendered)
+    return this.writeVersion(workspace, mainSessionId, corpus, "direct", "", rendered, settings.notesDir)
   }
 
   /** Run the optional agent pass and render the result into a new note version. */
   async generateAgent(mainSessionId: string, options: { includeAll?: boolean } = {}): Promise<StudyGenerateNoteResult & { warnings: string[] }> {
     const workspace = await this.rootOf(mainSessionId)
-    const corpus = await this.buildCorpusFor(mainSessionId, options)
-    const templates = await loadTemplates(join(workspace, this.config.templateDir), true)
+    const settings = await readSettings(workspace)
+    const mergedOptions = { includeAll: options.includeAll ?? settings.defaultIncludeAll }
+    const corpus = await this.buildCorpusFor(mainSessionId, mergedOptions)
+    const templates = await loadTemplates(join(workspace, settings.templateDir), true)
     const result = await generateAgentSource(this.ctx, corpus, templates["prompt.md"])
     const rendered = renderAgentSource(result.source, corpus, templates)
-    const written = await this.writeVersion(workspace, mainSessionId, corpus, "agent", result.source, rendered)
+    const written = await this.writeVersion(workspace, mainSessionId, corpus, "agent", result.source, rendered, settings.notesDir)
     return { ...written, warnings: result.warnings }
   }
 
@@ -247,9 +269,10 @@ export class StudyService {
     mode: "direct" | "agent",
     source: string,
     rendered: { markdown: string; html: string; templateHash: string },
+    notesDir?: string,
   ): Promise<StudyGenerateNoteResult> {
     const versionId = `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 6)}`
-    const dir = join(workspace, this.config.notesDir, mainSessionId, versionId)
+    const dir = join(workspace, notesDir ?? this.config.notesDir, mainSessionId, versionId)
     await mkdir(dir, { recursive: true })
     const meta = {
       id: versionId,

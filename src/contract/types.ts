@@ -27,6 +27,8 @@ export interface StudyNode {
   anchor?: StudyAnchor
   /** User-renamed title, preferred for display. */
   title?: string
+  /** Idempotency key from the create request; reused requests return the same node. */
+  requestKey?: string
   /** Whether the node is included in generated notes; the root is always included. */
   included: boolean
   createdAt: string
@@ -118,6 +120,8 @@ export interface StudySettings {
   defaultIncludeAll: boolean
   /** Whether side-question node sessions default to the read-only preset. */
   readOnlyNodes: boolean
+  /** System prompt text for the Study preset (editable in the Buddy settings view). */
+  presetPrompt?: string
   /** Workspace-relative template directory. */
   templateDir: string
   /** Workspace-relative note output directory. */

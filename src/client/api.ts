@@ -1,7 +1,7 @@
 /** Thin fetch client for the study-buddy Host HTTP routes. */
 import { STUDY_API } from "../contract/protocol.ts"
 import type {
-  CreateNodeRequest, StudyGenerateNoteResult, StudyNode, StudyNoteVersionMeta, StudyTreeView,
+  CreateNodeRequest, StudyGenerateNoteResult, StudyNode, StudyNoteVersionMeta, StudySettings, StudyTreeView,
 } from "../contract/types.ts"
 import type { ExtractedTurn } from "../core/corpus.ts"
 
@@ -38,6 +38,11 @@ export const studyApi = {
     request<StudyGenerateNoteResult & { warnings?: string[] }>(STUDY_API.notes(sessionId), { method: "POST", body: JSON.stringify({ action: "agent", ...options }) }),
   readNote: (sessionId: string, versionId: string) =>
     request<{ meta: StudyNoteVersionMeta; markdown: string; html: string }>(STUDY_API.note(sessionId, versionId)),
+  /** Read workspace settings for the session's workspace. */
+  readSettings: (sessionId: string) => request<{ settings: StudySettings }>(STUDY_API.settings(sessionId)),
+  /** Merge and persist workspace settings. */
+  updateSettings: (sessionId: string, patch: Partial<StudySettings>) =>
+    request<{ settings: StudySettings }>(STUDY_API.settings(sessionId), { method: "PATCH", body: JSON.stringify(patch) }),
 }
 
 export type { StudyAnchor } from "../contract/types.ts"

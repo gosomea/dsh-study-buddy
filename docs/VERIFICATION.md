@@ -47,13 +47,12 @@
 
 ### 未验证 / 已知限制
 
-- **study preset + `study_generate_note` 工具**：代码已实现（`agentPresets.register` + `ctx.tools.register`），但本轮未在 study preset 对话里实测模型调用工具生成笔记。
-- **笔记生成（direct/agent）**：路由与 service 已实现，本轮未在笔记子视图点击生成并预览（原生文件预览打开未测）。
-- **设置子视图**：读写 localStorage 已实现，未验证对 preset/工具运行时生效。
-- 侧问动作已改用 `useChat` 从 `turn-tail.closing.finalNode.messageId` 反查该条回答的 `turn/seq` 精确锚点；未在真实点击中复测多条回答场景。
-- 待提问（draft）节点已在树里隐藏（`TreeView`），右侧“侧问对话”不再渲染主会话（`ChatView` 只显示侧问节点）；选文浮条动作改为带边框的文字按钮“详细追问”，点击后把选文以原生 `insertQuote` 插入节点 composer。上述在隔离宿主真实浏览器验证：树不再显示 draft 节点、右侧不含主会话、选文按钮存在。
-- 同一回答重复点“侧问”仍会建多个节点（未做 requestKey 幂等复用）。
-- 节点重命名 UI 未做（仅收入/删除）；窄屏、深色主题、卸载清理（HMR）、多标签页未测。
+- **study preset + `study_generate_note` 工具（已验证）**：preset 的 `apply` 先于 host 插件 `apply` 调用，导致 tool 未注册；改为 `provideStudyService` 时就绪后补注册。模型在 Study 模式下实际调用 `study_generate_note`（`tool/call` + `tool/result`，返回 versionId 并写入 `.study/notes/.../note.md/html`）。
+- **设置**（已验证）：改为工作区 `.study/settings.json`，`GET/PATCH /study-buddy/v1/settings/<sessionId>`；`presetPrompt` 动态进入 Study preset 的 system prompt；`templateDir`/`notesDir`/`defaultIncludeAll` 在生成笔记时读取；`readOnlyNodes` 在 fork 节点时应用 `permissionPresets.set(session,'read-only')`。
+- **笔记生成（direct）**（已验证）：`POST /notes/<sid> {action:'direct'}` 写入版本目录（note.md/note.html），内容含主线轮次+追问节点。
+- **requestKey 幂等**：`createNode` 同一 requestKey 返回已建节点（服务端实现）。
+- **节点重命名**：`ChatView` 节点条增加重命名按钮（prompt 输入，PATCH title）。
+- 尚未验证：agent 讲义化、笔记子视图内生成/预览（原生文件预览打开）、窄屏、深色主题、卸载清理（HMR）、多标签页；选文到节点的完整点击链（按钮已确认存在，引用进输入框未在真实多点操作中确认）。
 
 ---
 

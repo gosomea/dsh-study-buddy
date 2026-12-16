@@ -46,6 +46,14 @@ export function ChatView({ tree, sessionId, shared, activeNodeId, openNode, Sess
     await studyApi.updateNode(sessionId, id, { included: !node.included })
     shared.revision.bump()
   }
+  const onRename = async (): Promise<void> => {
+    const next = window.prompt("重命名节点", node.displayTitle)
+    if (next === null) return
+    const title = next.trim()
+    if (title === "") return
+    await studyApi.updateNode(sessionId, id, { title })
+    shared.revision.bump()
+  }
 
   return (
     <div className="sb-chat">
@@ -57,6 +65,10 @@ export function ChatView({ tree, sessionId, shared, activeNodeId, openNode, Sess
           : session !== undefined && <EmbeddedChat key={id} ctx={shared.ctx} sessionId={session.sessionId} foldInherited SessionProvider={SessionProvider} renderSlot={renderSlot} quote={node.anchor?.quote} />}
       </div>
       <div className="sb-nodebar">
+        <span style={{ fontSize: 12, color: "var(--dsw-alias-label-secondary)", maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={node.displayTitle}>{node.displayTitle}</span>
+        <button className="sb-iconbtn" title="重命名节点" aria-label="重命名节点" onClick={() => { void onRename() }}>
+          <svg width={14} height={14} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.35} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11.3 2.7 13.3 4.7 5.3 12.7 2.7 13.3 3.3 10.7Z" /><path d="M9.3 4.7 11.3 6.7" /></svg>
+        </button>
         <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
           <input type="checkbox" checked={node.included} onChange={() => { void onToggleIncluded() }} />
           收入笔记

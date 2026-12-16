@@ -15,4 +15,6 @@ export const STUDY_API = {
   /** GET/POST note versions of a main conversation. */
   notes: (sessionId: string) => `${STUDY_API_PREFIX}/notes/${encodeURIComponent(sessionId)}`,
   note: (sessionId: string, versionId: string) => `${STUDY_API_PREFIX}/notes/${encodeURIComponent(sessionId)}/${encodeURIComponent(versionId)}`,
+  /** GET/PATCH Study Buddy settings for the session's workspace. */
+  settings: (sessionId: string) => `${STUDY_API_PREFIX}/settings/${encodeURIComponent(sessionId)}`,
 } as const
