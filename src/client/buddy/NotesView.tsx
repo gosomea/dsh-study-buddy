@@ -1,9 +1,11 @@
 /** NotesView: note versions, generation, preview, and export. */
 import { useEffect, useState } from "react"
+import { fileAddressFor } from "@deepseek-ai/dsh-util-workspace-path"
 import type { StudyNoteVersionMeta } from "../../contract/types.ts"
 import type { BuddyShared } from "./BuddyPage.tsx"
 import { studyApi } from "../api.ts"
 import { IconCopy, IconDownload, IconNote, IconRefresh } from "../icons.tsx"
+import type { ISessions } from "@deepseek-ai/dsh-api-session-controller/client"
 
 export function NotesView({ sessionId, shared }: { sessionId: string; shared: BuddyShared }) {
   const [versions, setVersions] = useState<StudyNoteVersionMeta[]>([])
@@ -55,6 +57,18 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
     a.click()
     URL.revokeObjectURL(url)
   }
+  const openInSidebar = async (which: "md" | "html"): Promise<void> => {
+    if (activeId === undefined) return
+    try {
+      const note = await studyApi.readNote(sessionId, activeId)
+      const file = which === "md" ? note.notePath : note.htmlPath
+      // sessionFileAddress names a file under a Session's workspace; notePath is absolute.
+      const address = fileAddressFor(sessionId, undefined, file)
+      shared.ctx.sidebarRight.openResourceIn(sessionId as never, address)
+    } catch (reason: unknown) {
+      shared.toast.show(reason instanceof Error ? reason.message : String(reason))
+    }
+  }
 
   return (
     <div className="sb-notes">
@@ -88,6 +102,8 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
               <div className="sb-toolbar" style={{ border: "none", padding: 0, marginBottom: 8 }}>
                 <button className="sb-path-item" onClick={() => { void copy() }}><IconCopy size={12} /> 复制 Markdown</button>
                 <button className="sb-path-item" onClick={download}><IconDownload size={12} /> 下载</button>
+                <button className="sb-path-item" onClick={() => { void openInSidebar("md") }}><IconNote size={12} /> 打开 Markdown</button>
+                <button className="sb-path-item" onClick={() => { void openInSidebar("html") }}><IconNote size={12} /> 打开 HTML</button>
               </div>
               <pre className="sb-md">{markdown}</pre>
             </>}

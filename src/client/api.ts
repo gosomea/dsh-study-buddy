@@ -37,7 +37,7 @@ export const studyApi = {
   generateAgentNote: (sessionId: string, options: { includeAll?: boolean } = {}) =>
     request<StudyGenerateNoteResult & { warnings?: string[] }>(STUDY_API.notes(sessionId), { method: "POST", body: JSON.stringify({ action: "agent", ...options }) }),
   readNote: (sessionId: string, versionId: string) =>
-    request<{ meta: StudyNoteVersionMeta; markdown: string; html: string }>(STUDY_API.note(sessionId, versionId)),
+    request<{ meta: StudyNoteVersionMeta; markdown: string; html: string; notePath: string; htmlPath: string }>(STUDY_API.note(sessionId, versionId)),
   /** Read workspace settings for the session's workspace. */
   readSettings: (sessionId: string) => request<{ settings: StudySettings }>(STUDY_API.settings(sessionId)),
   /** Merge and persist workspace settings. */

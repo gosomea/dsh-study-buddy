@@ -1,5 +1,5 @@
 /** TreeView: the session-tree sub-view with a horizontal SVG-connected tree. */
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import type { SessionId } from "@deepseek-ai/dsh-session/types"
 import type { StudyNode, StudyTreeView } from "../../contract/types.ts"
 import type { BuddyShared } from "./BuddyPage.tsx"
@@ -26,9 +26,20 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
   onCollapseAll: () => void
   onExpandAll: () => void
 }) {
+  const scroller = useRef<HTMLDivElement | null>(null)
   const shownTree = useMemo(() => visibleTree(tree), [tree])
   const layout = useMemo(() => layoutTree(shownTree, collapsed), [shownTree, collapsed])
   const active = activeNodeId ?? tree.tree.rootNodeId
+  const activePlaced = useMemo(() => layout.nodes.find(n => n.node.id === active), [layout, active])
+
+  // Bring the active node into view when the focus or layout changes.
+  useEffect(() => {
+    const el = scroller.current
+    if (el === null || activePlaced === undefined) return
+    const left = activePlaced.x - el.clientWidth / 2 + activePlaced.width / 2
+    const top = activePlaced.y - el.clientHeight / 2 + activePlaced.height / 2
+    el.scrollTo({ left: Math.max(0, left), top: Math.max(0, top), behavior: "smooth" })
+  }, [activePlaced, active])
 
   const onSideAskRoot = async (): Promise<void> => {
     const mainline = await studyApi.mainline(sessionId)
@@ -61,7 +72,7 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
         <div className="sb-spacer" />
         <button className="sb-iconbtn" title="刷新" onClick={() => shared.revision.bump()}><IconRefresh size={14} /></button>
       </div>
-      <div className="sb-tree">
+      <div className="sb-tree" ref={scroller}>
         <div className="sb-tree-inner" style={{ width: layout.width, height: layout.height }}>
           <svg width={layout.width} height={layout.height} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
             {layout.edges.map(edge => (

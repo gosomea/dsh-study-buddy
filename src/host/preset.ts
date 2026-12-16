@@ -45,6 +45,11 @@ export function provideStudyService(service: StudyService): void {
   }
 }
 
+/** Drop the service when the host plugin unloads; a later mount re-provides it. */
+export function clearStudyService(service: StudyService): void {
+  if (serviceRef === service) serviceRef = undefined
+}
+
 /**
  * Read the user-editable Study preset prompt from the session workspace settings.
  * Settings are small and prompt assembly is infrequent, so a synchronous read keeps

@@ -23,7 +23,9 @@ export default defineConfig([
     dts: false,
     // The browser's module table answers react and every @deepseek-ai/* package
     // through the injected require; bundling a copy would create a second React.
-    deps: { neverBundle: [/^@deepseek-ai\//, 'react', 'react/jsx-runtime', 'react-dom'] },
+    // dsh-util-workspace-path is INLINE_SAFE in the official client build (pure
+    // functions, no shared identity), so it is bundled into this browser face.
+    deps: { neverBundle: [/^@deepseek-ai\/(?!dsh-util-workspace-path)/, 'react', 'react/jsx-runtime', 'react-dom'] },
     outputOptions: {
       entryFileNames: 'client.js',
       banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(manifest.name)}, factory: (require) => {`,

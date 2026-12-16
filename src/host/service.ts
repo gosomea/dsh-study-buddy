@@ -319,14 +319,14 @@ export class StudyService {
   }
 
   /** Read one note version's files. */
-  async readNoteVersion(mainSessionId: string, versionId: string): Promise<{ meta: unknown; markdown: string; html: string }> {
+  async readNoteVersion(mainSessionId: string, versionId: string): Promise<{ meta: unknown; markdown: string; html: string; notePath: string; htmlPath: string }> {
     const workspace = await this.rootOf(mainSessionId)
     const { readFile } = await import("node:fs/promises")
     const dir = join(workspace, this.config.notesDir, mainSessionId, versionId)
     const meta = JSON.parse(await readFile(join(dir, "meta.json"), "utf8")) as unknown
     const markdown = await readFile(join(dir, "note.md"), "utf8").catch(() => "")
     const html = await readFile(join(dir, "note.html"), "utf8").catch(() => "")
-    return { meta, markdown, html }
+    return { meta, markdown, html, notePath: join(dir, "note.md"), htmlPath: join(dir, "note.html") }
   }
 }
 

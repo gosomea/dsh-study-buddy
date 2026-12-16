@@ -37,9 +37,9 @@
   "dsh": {
     "bundle": {
       "patch": [
-      "./cordis.patch.yml",
-      "./presets/study.patch.yml"
-    ]
+        "./cordis.patch.yml",
+        "./presets/study.patch.yml"
+      ]
     },
     "client": {
       "platform": "web",
@@ -106,6 +106,7 @@
     "@deepseek-ai/dsh-session-turn-outline": "0.3.0-rc.2",
     "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.2",
     "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-util-workspace-path": "0.3.0-rc.2",
     "@deepseek-ai/dsh-workspace": "0.3.0-rc.2",
     "@deepseek-ai/schemastery": "3.20.0",
     "@types/node": "22.20.0",

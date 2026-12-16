@@ -1,7 +1,7 @@
 /** Theme-token styles for the Study Buddy workbench. No literal colors. */
 export const BUDDY_CSS = `
 .sb-page{display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);font-size:14px;line-height:1.6;font-family:var(--dsw-font-family)}
-.sb-tabs{display:flex;gap:2px;padding:8px;border-bottom:1px solid var(--dsw-alias-border-l2);flex:none}
+.sb-tabs{display:flex;gap:2px;padding:8px;border-bottom:1px solid var(--dsw-alias-border-l2);flex:none;flex-wrap:wrap;row-gap:4px}
 .sb-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
 .sb-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:32px;text-align:center;color:var(--dsw-alias-label-tertiary)}
 .sb-toolbar{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--dsw-alias-border-l2);flex:none;flex-wrap:wrap}
