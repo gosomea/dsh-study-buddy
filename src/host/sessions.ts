@@ -1,21 +1,22 @@
-/** Host adapter over DSH session services: read events, fork/create side-question threads, prompt them. */
-import type { Context } from '@deepseek-ai/cordis'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type {} from '@deepseek-ai/dsh-session-query'
-import type {} from '@deepseek-ai/dsh-api-session-controller'
-import type { CorpusEvent } from '../core/corpus.ts'
+/** Host adapter over DSH session services: read events/titles and create nested side-question forks. */
+import { randomUUID } from "node:crypto"
+import type { Context } from "@deepseek-ai/cordis"
+import type { SessionId, SessionEvent } from "@deepseek-ai/dsh-session"
+import { buildForkSeed, SessionLogOffset } from "@deepseek-ai/dsh-session"
+import type { SessionSeq } from "@deepseek-ai/dsh-session"
+import { brandString } from "@deepseek-ai/dsh-brand"
+import type {} from "@deepseek-ai/dsh-session-query"
+import type {} from "@deepseek-ai/dsh-api-session-controller"
+import type {} from "@deepseek-ai/dsh-agent"
+import type {} from "@deepseek-ai/dsh-agent-default-model"
+import type {} from "@deepseek-ai/dsh-workspace"
+import type { CorpusEvent } from "../core/corpus.ts"
 
-/**
- * Read a session's complete logical events as plain corpus events.
- * @param ctx - Host context exposing sessionQuery.
- * @param sessionId - Session identity.
- * @returns Ordered events with their seq and type.
- */
+/** Read a session's complete logical events as plain corpus events. */
 export async function readSessionEvents(ctx: Context, sessionId: string): Promise<CorpusEvent[]> {
   const observation = await ctx.sessionQuery.observeSession(sessionId as SessionId)
   try {
-    const events = observation.events
-    return events.map(event => ({ seq: event.seq, type: event.type, data: event.data }))
+    return observation.events.map(event => ({ seq: event.seq, type: event.type, data: event.data }))
   } finally {
     observation[Symbol.dispose]?.()
   }
@@ -25,62 +26,11 @@ export async function readSessionEvents(ctx: Context, sessionId: string): Promis
 export async function readSessionTitle(ctx: Context, sessionId: string): Promise<string> {
   try {
     const snapshot = await ctx.sessionQuery.readTitle(sessionId as SessionId)
-    if (snapshot !== undefined && snapshot.title !== '') return snapshot.title
+    if (snapshot !== undefined && snapshot.title !== "") return snapshot.title
   } catch {
     // title is best effort
   }
   return sessionId
-}
-
-/**
- * Create a side-question thread.
- * - fork: fork the main session at the anchor event seq.
- * - summary/reference: create an independent session in the same cwd and seed it with a context message.
- * @param ctx - Host context.
- * @param input - Main session, anchor seq, mode, and first question.
- * @returns New session identity.
- */
-export async function createSideThread(ctx: Context, input: {
-  mainSessionId: string
-  atSeq?: number
-  mode: 'fork' | 'summary' | 'reference'
-  cwd?: string
-  question: string
-  contextText?: string
-}): Promise<{ sessionId: string }> {
-  if (input.mode === 'fork' && input.atSeq !== undefined) {
-    const value = await ctx.sessionController.fork({
-      sessionId: input.mainSessionId as SessionId,
-      atSeq: input.atSeq,
-      origin: 'side',
-    })
-    const sessionId = String(value.sessionId)
-    await promptSession(ctx, sessionId, input.question)
-    return { sessionId }
-  }
-  const created = await ctx.sessionController.create(
-    input.cwd === undefined ? {} : { cwd: input.cwd },
-  )
-  const sessionId = String(created.sessionId)
-  const text = input.contextText === undefined ? input.question : `${input.contextText}\n\n${input.question}`
-  await promptSession(ctx, sessionId, text)
-  return { sessionId }
-}
-
-/**
- * Send one prompt to a session.
- * @param ctx - Host context.
- * @param sessionId - Session identity.
- * @param text - Prompt text.
- */
-export async function promptSession(ctx: Context, sessionId: string, text: string): Promise<void> {
-  const controller = new AbortController()
-  await ctx.sessionController.prompt({
-    requestId: `study-${Date.now()}-${Math.random().toString(36).slice(2)}` as never,
-    sessionId: sessionId as SessionId,
-    mode: 'queue',
-    content: [{ type: 'text', text }],
-  }, controller.signal)
 }
 
 /** Whether a session still exists, best effort. */
@@ -92,4 +42,85 @@ export async function sessionExists(ctx: Context, sessionId: string): Promise<bo
   } catch {
     return false
   }
+}
+
+/**
+ * Create a nested side-question child session by forking its parent at an anchor seq.
+ * The public sessionController.fork rejects side sources, so the fork is built
+ * directly with agents.create + buildForkSeed, mirroring sidechat's forkSideConversation.
+ * @param ctx - Host context.
+ * @param input - Parent session, anchor boundary seq, and title for the child.
+ * @returns The new child session id.
+ */
+export async function forkNestedSideSession(ctx: Context, input: {
+  parentSessionId: string
+  atSeq: number
+  title: string
+}): Promise<{ sessionId: string }> {
+  const parentId = input.parentSessionId as SessionId
+  const observation = await ctx.sessionQuery.observeSession(parentId)
+  let childId: SessionId
+  let workspaceId: string | undefined
+  try {
+    const header = observation.header
+    const events = observation.events as readonly SessionEvent[]
+    const boundary = input.atSeq as SessionSeq
+    if (events[boundary]?.seq !== boundary) {
+      throw new Error(`anchor event ${String(input.atSeq)} does not exist in session "${input.parentSessionId}"`)
+    }
+    const seed = buildForkSeed(events, boundary)
+    childId = brandString<SessionId>(`session-${randomUUID()}`)
+    const defaults = ctx.get("agentDefaultModel")
+    const presets = ctx.get("agentPresets")
+    const agentPreset = presets === undefined
+      ? undefined
+      : (await presets.resolve(observation.projections?.values.agentPreset ?? undefined)).id
+    await ctx.agents.create({
+      sessionId: childId,
+      seed,
+      inheritedEventCount: SessionLogOffset(boundary + 1),
+      parentSource: { sessionId: parentId, endSeq: SessionLogOffset(boundary + 1) },
+      meta: {
+        ...(header.cwd === undefined ? {} : { cwd: header.cwd }),
+        isSeeded: true,
+        origin: "side",
+        parentSession: parentId,
+        ...(agentPreset === undefined ? {} : { agentPreset }),
+      },
+      ...(defaults === undefined ? {} : {
+        agentOptions: {
+          get provider() { return defaults.currentSelection().provider },
+          get model() { return defaults.currentSelection().model },
+          get reasoningEffort() { return defaults.currentSelection().reasoningEffort },
+        },
+      }),
+      setup: async (agentCtx, agent) => {
+        agent.inbox.clear()
+        if (presets !== undefined && agentPreset !== undefined) await presets.mount(agentCtx, agentPreset)
+        const titles = agentCtx.get("sessionTitle")
+        if (titles !== undefined) {
+          try { titles.rename(agent.session, input.title) } catch { /* best effort */ }
+        }
+      },
+    })
+    workspaceId = ctx.workspaceRegistry.list().find(w => w.sessionIds.includes(parentId))?.id
+  } finally {
+    observation[Symbol.dispose]?.()
+  }
+  if (workspaceId !== undefined) {
+    const workspace = ctx.workspaceRegistry.list().find(w => w.id === workspaceId)
+    await workspace?.attachSession(childId)
+  }
+  return { sessionId: String(childId) }
+}
+
+/** Send one prompt to a session (used by the note tool / tests). */
+export async function promptSession(ctx: Context, sessionId: string, text: string): Promise<void> {
+  const controller = new AbortController()
+  await ctx.sessionController.prompt({
+    requestId: `study-${Date.now()}-${Math.random().toString(36).slice(2)}` as never,
+    sessionId: sessionId as SessionId,
+    mode: "queue",
+    content: [{ type: "text", text }],
+  }, controller.signal)
 }

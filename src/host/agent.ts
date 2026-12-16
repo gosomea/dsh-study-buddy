@@ -60,7 +60,7 @@ export async function generateAgentSource(
   const anchors = collectAnchors(text)
   const warnings: string[] = []
   const turnNumbers = new Set(corpus.main.turns.map(turn => turn.turn))
-  const cardIds = new Set(corpus.cards.map(card => card.cardId))
+  const cardIds = new Set(corpus.cards.map(card => card.nodeId))
   for (const turn of anchors.turns) if (!turnNumbers.has(turn)) warnings.push(`unknown turn anchor: ${turn}`)
   for (const card of anchors.cards) if (!cardIds.has(card)) warnings.push(`unknown card anchor: ${card}`)
   return { source: text, warnings, model: { provider, model } }

@@ -1,53 +1,71 @@
-/** Workspace directory listing merged with study projects for the manager tree. */
-import { readdir } from 'node:fs/promises'
-import { join, relative, sep } from 'node:path'
-import type { StudyProject, StudyTreeDirectory } from '../contract/types.ts'
+/** Pure session-tree structure helpers shared by Host and Client. */
+import type { StudyNode, StudyTree } from "../contract/types.ts"
+import type { SessionId } from "@deepseek-ai/dsh-session/types"
 
-const SKIP = new Set(['.git', 'node_modules', '.study'])
-
-/**
- * List a directory's immediate subdirectories and attach projects owned by each path.
- * @param root - Absolute workspace root.
- * @param path - Workspace-relative POSIX path ('' for root).
- * @param projects - All projects mapped by workspace-relative ownerDir.
- * @param depth - Remaining recursion depth; 0 lists only immediate projects.
- * @returns Tree node.
- */
-export async function readTree(
-  root: string,
-  path: string,
-  projects: readonly StudyProject[],
-  depth: number,
-): Promise<StudyTreeDirectory> {
-  const absolute = path === '' ? root : join(root, ...path.split('/'))
-  const name = path === '' ? root.split(sep).pop() ?? root : path.split('/').pop() ?? path
-  const owned = projects.filter(project => project.ownerDir === path && project.archived !== true)
-  if (depth <= 0) return { path, name, dirs: [], projects: owned }
-  let entries: { name: string; isDirectory(): boolean }[]
-  try {
-    entries = await readdir(absolute, { withFileTypes: true })
-  } catch (error: unknown) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { path, name, dirs: [], projects: owned }
-    throw error
-  }
-  const dirs: StudyTreeDirectory[] = []
-  for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name.startsWith('.') || SKIP.has(entry.name)) continue
-    dirs.push(await readTree(root, path === '' ? entry.name : `${path}/${entry.name}`, projects, depth - 1))
-  }
-  dirs.sort((a, b) => a.name.localeCompare(b.name))
-  return { path, name, dirs, projects: owned }
+/** Create an empty v2 tree whose only node is the root bound to the main session. */
+export function createEmptyTree(mainSessionId: string): StudyTree {
+  const now = new Date().toISOString()
+  const root: StudyNode = { id: "node_root", sessionId: mainSessionId as SessionId, included: true, createdAt: now, updatedAt: now }
+  return { version: 2, mainSessionId: mainSessionId as SessionId, rootNodeId: root.id, nodes: [root], updatedAt: now }
 }
 
-/**
- * Convert an absolute path inside the workspace root to a workspace-relative POSIX path.
- * @param root - Absolute workspace root.
- * @param absolute - Candidate absolute path.
- * @returns Relative path, or undefined when the path escapes the workspace.
- */
-export function workspaceRelative(root: string, absolute: string): string | undefined {
-  const rel = relative(root, absolute)
-  if (rel === '') return ''
-  if (rel.startsWith('..') || rel.includes(`..${sep}`)) return undefined
-  return rel.split(sep).join('/')
+/** Find a node by id. */
+export function findNode(tree: StudyTree, id: string): StudyNode | undefined {
+  return tree.nodes.find(node => node.id === id)
+}
+
+/** Direct children of a node, in creation order. */
+export function childrenOf(tree: StudyTree, id: string): StudyNode[] {
+  return tree.nodes.filter(node => node.parentNodeId === id).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+}
+
+/** Depth of a node: root is 0. Cycles stop at the seen set. */
+export function depthOf(tree: StudyTree, id: string): number {
+  let depth = 0
+  let cursor = findNode(tree, id)
+  const seen = new Set<string>()
+  while (cursor?.parentNodeId !== undefined && !seen.has(cursor.id)) {
+    seen.add(cursor.id)
+    depth += 1
+    cursor = findNode(tree, cursor.parentNodeId)
+  }
+  return depth
+}
+
+/** Ancestor chain from the root to the node (inclusive). */
+export function pathTo(tree: StudyTree, id: string): StudyNode[] {
+  const path: StudyNode[] = []
+  let cursor = findNode(tree, id)
+  const seen = new Set<string>()
+  while (cursor !== undefined && !seen.has(cursor.id)) {
+    seen.add(cursor.id)
+    path.unshift(cursor)
+    cursor = cursor.parentNodeId === undefined ? undefined : findNode(tree, cursor.parentNodeId)
+  }
+  return path
+}
+
+/** Sibling nodes of a node (same parent), including itself, in creation order. */
+export function siblingsOf(tree: StudyTree, id: string): StudyNode[] {
+  const node = findNode(tree, id)
+  if (node === undefined) return []
+  return node.parentNodeId === undefined ? [node] : childrenOf(tree, node.parentNodeId)
+}
+
+/** Pre-order traversal of the whole tree (root first, then each subtree in creation order). */
+export function preOrder(tree: StudyTree): { node: StudyNode; depth: number }[] {
+  const result: { node: StudyNode; depth: number }[] = []
+  const visit = (id: string, depth: number): void => {
+    const node = findNode(tree, id)
+    if (node === undefined) return
+    result.push({ node, depth })
+    for (const child of childrenOf(tree, id)) visit(child.id, depth + 1)
+  }
+  visit(tree.rootNodeId, 0)
+  return result
+}
+
+/** Ids of a node and all its descendants (the subtree). */
+export function subtreeIds(tree: StudyTree, id: string): string[] {
+  return preOrder({ ...tree, rootNodeId: id }).map(entry => entry.node.id)
 }

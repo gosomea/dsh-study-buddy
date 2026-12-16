@@ -1,7 +1,7 @@
 /** Design-system icon wrappers used across the workbench. */
 import type { ReactNode } from 'react'
 
-function Svg({ children, size = 16, className }: { children: ReactNode; size?: number; className?: string }) {
+function Svg({ children, size = 16, className }: { children: ReactNode; size?: number | undefined; className?: string | undefined }) {
   return <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>{children}</svg>
 }
 

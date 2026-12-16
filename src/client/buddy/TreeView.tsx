@@ -1,0 +1,73 @@
+/** TreeView: the session-tree sub-view with a horizontal SVG-connected tree. */
+import { useMemo } from "react"
+import type { SessionId } from "@deepseek-ai/dsh-session/types"
+import type { StudyTreeView } from "../../contract/types.ts"
+import type { BuddyShared } from "./BuddyPage.tsx"
+import { layoutTree, edgePath } from "../tree/layout.ts"
+import { NodeCard } from "../tree/NodeCard.tsx"
+import { IconPlus, IconRefresh } from "../icons.tsx"
+import { studyApi } from "../api.ts"
+
+export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, collapsed, onToggleCollapsed, onCollapseAll, onExpandAll }: {
+  tree: StudyTreeView
+  sessionId: SessionId
+  shared: BuddyShared
+  activeNodeId?: string | undefined
+  openNode: (id: string) => void
+  collapsed: ReadonlySet<string>
+  onToggleCollapsed: (id: string, collapsed: boolean) => void
+  onCollapseAll: () => void
+  onExpandAll: () => void
+}) {
+  const layout = useMemo(() => layoutTree(tree.tree, collapsed), [tree, collapsed])
+  const active = activeNodeId ?? tree.tree.rootNodeId
+
+  const onSideAskRoot = async (): Promise<void> => {
+    // Fork from the root's latest completed turn.
+    const mainline = await studyApi.mainline(sessionId)
+    const last = mainline.turns.at(-1)
+    if (last === undefined) { shared.toast.show("主会话还没有问答，先在主会话里问一个问题。"); return }
+    const created = await studyApi.createNode(sessionId, {
+      parentNodeId: tree.tree.rootNodeId,
+      anchor: { kind: "turn", turn: last.turn, seq: last.seq },
+      requestKey: `tree-${Date.now()}`,
+    })
+    shared.revision.bump()
+    openNode(created.node.id)
+  }
+
+  if (tree.tree.nodes.length <= 1) {
+    return (
+      <div className="sb-center">
+        <div>还没有侧问。</div>
+        <div>在主会话回答旁点“侧问”，或点下方 ＋。</div>
+        <button className="sb-path-item" onClick={() => { void onSideAskRoot() }}><IconPlus size={14} /> 侧问</button>
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+      <div className="sb-toolbar">
+        <button className="sb-path-item" onClick={onExpandAll}>全部展开</button>
+        <button className="sb-path-item" onClick={onCollapseAll}>全部折叠</button>
+        <div className="sb-spacer" />
+        <button className="sb-iconbtn" title="刷新" onClick={() => shared.revision.bump()}><IconRefresh size={14} /></button>
+      </div>
+      <div className="sb-tree">
+        <div className="sb-tree-inner" style={{ width: layout.width, height: layout.height }}>
+          <svg width={layout.width} height={layout.height} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+            {layout.edges.map(edge => (
+              <path key={`${edge.from}-${edge.to}`} d={edgePath(edge)} fill="none" stroke="var(--dsw-alias-border-l3)" strokeWidth={1.5} />
+            ))}
+          </svg>
+          {layout.nodes.map(placed => (
+            <NodeCard key={placed.node.id} placed={placed} view={tree.nodes[placed.node.id]} active={placed.node.id === active}
+              collapsed={collapsed.has(placed.node.id)} hasChildren={tree.tree.nodes.some(n => n.parentNodeId === placed.node.id)}
+              onOpen={() => openNode(placed.node.id)} onToggle={() => onToggleCollapsed(placed.node.id, !collapsed.has(placed.node.id))} />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -3,15 +3,16 @@
 export const STUDY_API_PREFIX = '/study-buddy/v1'
 
 export const STUDY_API = {
-  projects: `${STUDY_API_PREFIX}/projects`,
-  project: (id: string) => `${STUDY_API_PREFIX}/projects/${encodeURIComponent(id)}`,
-  projectSession: (id: string) => `${STUDY_API_PREFIX}/projects/${encodeURIComponent(id)}/session`,
-  tree: (workspace: string) => `${STUDY_API_PREFIX}/tree?workspace=${encodeURIComponent(workspace)}`,
-  map: (sessionId: string) => `${STUDY_API_PREFIX}/maps/${encodeURIComponent(sessionId)}`,
-  card: (sessionId: string, cardId: string) => `${STUDY_API_PREFIX}/maps/${encodeURIComponent(sessionId)}/cards/${encodeURIComponent(cardId)}`,
-  cardThread: (sessionId: string, cardId: string) => `${STUDY_API_PREFIX}/maps/${encodeURIComponent(sessionId)}/cards/${encodeURIComponent(cardId)}/thread`,
+  health: `${STUDY_API_PREFIX}/health`,
+  /** GET the session tree view of a main conversation. */
+  tree: (sessionId: string) => `${STUDY_API_PREFIX}/trees/${encodeURIComponent(sessionId)}`,
+  /** POST create a child node under a main conversation's tree. */
+  nodes: (sessionId: string) => `${STUDY_API_PREFIX}/trees/${encodeURIComponent(sessionId)}/nodes`,
+  /** PATCH/DELETE one node. */
+  node: (sessionId: string, nodeId: string) => `${STUDY_API_PREFIX}/trees/${encodeURIComponent(sessionId)}/nodes/${encodeURIComponent(nodeId)}`,
+  /** GET the main conversation's turn outline. */
   mainline: (sessionId: string) => `${STUDY_API_PREFIX}/mainline/${encodeURIComponent(sessionId)}`,
+  /** GET/POST note versions of a main conversation. */
   notes: (sessionId: string) => `${STUDY_API_PREFIX}/notes/${encodeURIComponent(sessionId)}`,
   note: (sessionId: string, versionId: string) => `${STUDY_API_PREFIX}/notes/${encodeURIComponent(sessionId)}/${encodeURIComponent(versionId)}`,
-  health: `${STUDY_API_PREFIX}/health`,
 } as const

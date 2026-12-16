@@ -1,7 +1,8 @@
 /** Atomic JSON storage for plugin-owned data below a workspace's .study directory. */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { StudyMap, StudyProject } from '../contract/types.ts'
+import type { StudyTree } from '../contract/types.ts'
+import { createEmptyTree } from './tree.ts'
 
 export class StudyStoreError extends Error {
   constructor(message: string, readonly path: string) {
@@ -36,7 +37,7 @@ export async function writeJsonAtomic(file: string, value: unknown): Promise<voi
   await rename(temp, file)
 }
 
-/** File-backed project and map storage for one workspace root. */
+/** File-backed session-tree storage for one workspace root. */
 export class StudyStore {
   constructor(readonly root: string) {}
 
@@ -44,41 +45,29 @@ export class StudyStore {
     return join(this.root, '.study')
   }
 
-  private get projectsFile(): string {
-    return join(this.studyDir, 'projects.json')
+  private treeFile(mainSessionId: string): string {
+    return join(this.studyDir, 'trees', `${mainSessionId}.json`)
   }
 
   /**
-   * List all projects.
-   * @returns Projects in stored order.
-   */
-  async listProjects(): Promise<StudyProject[]> {
-    const value = await readJson<{ version?: number; projects?: StudyProject[] }>(this.projectsFile)
-    return value?.projects ?? []
-  }
-
-  /**
-   * Save the complete project list.
-   * @param projects - New list.
-   */
-  async saveProjects(projects: StudyProject[]): Promise<void> {
-    await writeJsonAtomic(this.projectsFile, { version: 1, projects })
-  }
-
-  /**
-   * Read one session's learning map.
+   * Read one main session's tree, or create an empty v2 tree when absent/legacy.
+   * Legacy v1 maps (cards) are reset to an empty v2 tree; the plugin is unreleased.
    * @param mainSessionId - Main conversation id.
-   * @returns The map, if stored.
+   * @returns The stored or freshly created tree.
    */
-  async readMap(mainSessionId: string): Promise<StudyMap | undefined> {
-    return readJson<StudyMap>(join(this.studyDir, 'maps', `${mainSessionId}.json`))
+  async readTree(mainSessionId: string): Promise<StudyTree> {
+    const value = await readJson<StudyTree & { version?: number }>(this.treeFile(mainSessionId))
+    if (value === undefined || value.version !== 2 || !Array.isArray(value.nodes)) {
+      return createEmptyTree(mainSessionId)
+    }
+    return value
   }
 
   /**
-   * Store one session's learning map.
-   * @param map - Map value.
+   * Store one session's tree.
+   * @param tree - Tree value.
    */
-  async saveMap(map: StudyMap): Promise<void> {
-    await writeJsonAtomic(join(this.studyDir, 'maps', `${map.mainSessionId}.json`), map)
+  async saveTree(tree: StudyTree): Promise<void> {
+    await writeJsonAtomic(this.treeFile(tree.mainSessionId), tree)
   }
 }
