@@ -1,42 +1,53 @@
 # 验证记录
 
-> 只记录实际运行过的命令与结果。日期：2026-12-15。
+> 只记录实际运行过的命令与结果。
 
-## 1. 本地检查（已通过）
+## 当前版本（v0.2，会话树重做）
 
-环境：Node v23.11.0（pnpm 提示所需 Node 为 ^22.19 或 >=24）、pnpm 11.28.5、DSH 0.3.0-rc.2 包。
+**状态：未验证。** 最终方案（D19：右侧栏统一 Buddy 功能页 + 会话树 + study preset/工具）的实现尚未编写，Host/Core 的卡片模型即将升级为会话树模型。
+
+### 待验证（恢复实现后执行）
+
+- 隔离宿主 spike：嵌套 fork 路线 A（`agents.create`+`buildForkSeed`）建任意深度 side 子会话；侧栏隐藏、父子关系、标题、模型、只读权限、嵌入 Chat、归档、重启恢复。
+- `pnpm check` / `pnpm test` / `pnpm build`。
+- 真实浏览器：普通会话对话 → 回答旁侧问 → 再侧问出孙节点 → 树跳转 → 路径条导航 → 生成笔记（direct/agent）→ study preset 对话里模型调工具生成笔记 → 刷新/重开恢复；控制台无报错；原生左侧栏/搜索/归档不受影响。
+- 窄屏、深色主题、卸载清理（HMR）。
+
+环境（沿用）：Node 24、pnpm 11.28.5、DSH 0.3.0-rc.2；隔离 `DSH_HOME` + 独立端口；最终用 Microsoft Edge 打开；不动日常 `~/.dsh`。
+
+---
+
+## 历史：v0.1（2026-12-15，旧平面卡片布局，已被取代）
+
+> 以下记录属于已被取代的 v0.1 布局（学习伴侣标签页 + 平面卡片地图 + 侧问弹窗）。保留作历史，不代表当前设计。
+
+### v0.1 本地检查（当时通过）
 
 - `pnpm check`（tsc --noEmit）：通过。
-- `pnpm test`（vitest run）：9 个测试文件、25 个测试全部通过。覆盖 corpus（含 fork 继承前缀跳过）、anchors、模板编译与转义、直接/agent 渲染、store 原子写与目录树、请求信任、StudyService（项目/卡片/side fork/主线/直接笔记/路径逃逸）、单前缀 HTTP 路由分发（真实 HTTP server + fetch）、Chat 锚点解析。
-- `pnpm build`：通过；产出 `lib/index.js`、`lib/client.js`、`lib/types`。Host 外部依赖：`@deepseek-ai/dsh-llm`、`@deepseek-ai/schemastery`、`handlebars`、`node:*`；Client 只 require `react`、`react/jsx-runtime`。
+- `pnpm test`：9 个测试文件、25 个测试通过（corpus、anchors、模板、渲染、store、请求信任、StudyService、HTTP 路由、Chat 锚点解析）。
+- `pnpm build`：通过，产出 `lib/index.js`、`lib/client.js`、`lib/types`。
 
-## 2. 隔离 profile 安装（已通过）
+### v0.1 隔离 profile 安装（当时通过）
 
-- 使用专用 `DSH_HOME=/tmp/dsh-study-buddy-smoke-home`，从默认 web 模板创建 `plugin-smoke` profile。
-- `dsh plugin --profile plugin-smoke add link:<plugin-dir>`：成功；profile manifest 的 `dsh.profile.bundles` 包含 `dsh-study-buddy`。
-- `--dump-config`：合成的 profile 中含 `- id: study-buddy / name: dsh-study-buddy`。
-- 通过 `/plugins/...` 静态资源确认浏览器入口包含 `dsh-study-buddy/client.js` 模块（`id: "dsh-study-buddy"`）。
+- 专用 `DSH_HOME=/tmp/dsh-study-buddy-smoke-home`，`plugin-smoke` profile。
+- `dsh plugin add link:<plugin-dir>` 成功；`--dump-config` 含 `study-buddy` 插件行；浏览器入口含 `dsh-study-buddy/client.js`。
 
-## 3. 隔离真实 DSH Web 宿主（已运行，模型配置复用日常）
+### v0.1 隔离真实 Web 宿主（当时运行）
 
-启动：`DSH_HOME=/tmp/dsh-study-buddy-smoke-home` + 源码 checkout 的 `apps/cli/lib/bin.js`（Node 24），`--profile plugin-smoke --no-open --port 3197`。将日常 profile 的 `llm-pi-ai` 与 `agent-default-model` 两行复制到隔离 profile（只在隔离凭据文件写入对应 ref，值未打印），`--dump-config` 确认两者一致（provider 指向日常当前默认）。
+启动：隔离 `DSH_HOME` + 源码 `apps/cli/lib/bin.js`（Node 24），`--profile plugin-smoke --no-open --port 3197`；复用日常模型路由。Playwright headless Chromium 驱动：
 
-实际通过 Playwright 驱动的浏览器操作（headless Chromium）：
+1. 新会话发问 → 真实回答成功；回答操作行出现“↗ Side ask”；标签栏 Chat/Trajectory/Study companion。
+2. 点 Side ask → 弹窗填追问 → 建卡片、起 side fork 线程；`.study/maps/<sessionId>.json` 出现卡片；线程真实回答。
+3. Study companion 标签页显示主线轮次与卡片；卡片状态 running→done；线程问答只含追问（修复了 fork 继承前缀污染）。
+4. Notes 页签 Generate notes → 生成版本，写入 `corpus.json`/`meta.json`/`note.md`/`note.html`；可预览。
+5. Polish with agent → `ctx.llm` 一次性调用生成带锚点讲稿并渲染。
+6. Study manager 主面板：目录树、勾选、Create and start → `projects.json` 写入并绑定新会话。
+7. 选中文字 → 浮动条 Quote text / Ask about selection → 建 `anchor.kind='quote'` 卡片。
+8. 全程 console/pageerror 为空。
 
-1. 新会话发送“用一句话解释 KV Cache 是什么。”→ 真实模型回答成功；回答操作行出现 “↗ Side ask”；标签栏为 Chat / Trajectory / Study companion。
-2. 点 “↗ Side ask” → 弹窗（`shell.overlay`）显示 “Turn 1”，填入追问并发送 → 创建卡片、启动 side fork 线程；`.study/maps/<sessionId>.json` 出现卡片记录，`threadSessionId` 为新建的 side 会话；追问线程真实回答了问题。
-3. 打开 “Study companion” 标签页：左栏“Mainline Q&A”显示主线轮次（问题+展开回答），右栏“Map”显示对应卡片；卡片状态从 running 变为 done；线程问答只含追问内容（修复了 fork 继承前缀污染：`ownEvents` 跳过 `session/end-seed { inherited: true }` 之前的事件）。
-4. 在 Notes 页签点 “Generate notes”（直接模板渲染）：生成版本，写入 `.study/notes/<sessionId>/<version>/` 的 `corpus.json`、`meta.json`、`note.md`、`note.html`；页面可预览 Markdown。
-5. 点 “Polish with agent”：通过 `ctx.get('llm')` + 默认模型完成一次辅助调用，生成带 `[[turn:N]]` / `[[card:ID]]` 锚点的讲稿，经 `note.md.hbs` / `note.html.hbs` 渲染为新版本（预览中可见锚点链接）。
-6. “Study manager” 主面板：`sidebar.panellist` 入口出现；面板列出默认工作区真实目录树（含新建的测试目录），勾选目录、填写项目名后 “Create and start” 成功：`projects.json` 写入项目并绑定新会话，`mainSessionId` 指向新会话；新会话打开后 Study companion 顶部显示 `◆ KV Cache 学习`。
-7. 选中回答文字后浮动条出现 “Quote text” 与 “↗ Ask about selection”；点后者打开弹窗，显示所选引用句，填问题发送后创建 `anchor.kind = 'quote'` 的卡片并启动线程。
-8. 全程浏览器 console/pageerror 为空。
+### v0.1 未验证 / 已知限制
 
-**注意**：第 3 步首次验证时卡片状态未自动刷新（修复前 `extractQaPairs` 把 fork 继承的主线轮次也算进去）；修复后复测通过。第 6 步测试在 `~/Documents/deepseek-harness/default-workspace` 写入的 `.study/` 与测试目录已在收尾时删除。
-
-## 4. 未验证 / 已知限制
-
-- `conversation.chat.assistant-actions` 在真实 Chat 中只出现在最后一条回答的操作行（DSH 提供该 slot 的调用点如此），跨多轮时每条回答都会调用，但本验证只发了一轮。
-- 摘要/引用线程的上下文包、子卡片（`card-message` 锚点）只在单元/服务测试覆盖了部分路径，未在真实 Web 中点击验证“卡片消息再侧问”。
-- 项目启动/删除、目录树的懒加载/半选态、窄屏与深色主题、卸载清理（HMR）未做真实浏览器验证。
-- 真实模型验证使用了隔离 profile 复制的日常路由（magpie / codebuddy-deepseek-v4.1-flash）；`study-note` 调用已在此路由上跑通，但不同模型/提供方的行为未验证。
+- `assistant-actions` 在真实 Chat 的出现位置只验证了单轮。
+- 摘要/引用线程上下文包、子卡片（`card-message`）只覆盖了部分单测，未在真实 Web 点击验证。
+- 项目启动/删除、目录树懒加载/半选态、窄屏与深色主题、卸载清理未做真实浏览器验证。
+- 真实模型用了隔离 profile 复制的日常路由；不同模型/提供方行为未验证。

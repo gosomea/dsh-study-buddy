@@ -1,69 +1,150 @@
 # 设计决定记录
 
-> 状态：设计阶段。已定项是 v0.1 的实现依据；待定项需在实现前确认（用户确认或 spike 结论）。新的决定追加在末尾，不删除旧记录。
+> 状态：设计定稿（待用户确认后冻结）。已定项是实现依据；待定项需在实现前确认。新决定追加在末尾，不删除旧记录；被取代的保留原文并注明取代编号。
+> 演化脉络：v0.1（D1–D11）→ 主面板一体页（D12）→ 会话树（D13/D14/D15）→ 取消项目、纯原生增强（D16/D17/D18）→ **最终：右侧栏统一 Buddy 功能页（D19）**。中间几轮布局来回已按最终形态收敛，历史决定保留供追溯。
 
 ## 已定
 
 ### D1. 命名与目录：`dsh-study-buddy` / docs/design 先行
 
-包名 `dsh-study-buddy`，插件行 id `study-buddy`，视图 id `study-companion`，主面板 id `study-manager`。设计文档在 `docs/design/`，设计图在 `docs/design/assets/`。
+包名 `dsh-study-buddy`，插件行 id `study-buddy`，右栏 Buddy 页签 key `study-buddy`，设置子视图 id `study-buddy.settings`，preset id `study`，笔记工具名 `study_generate_note`。设计文档在 `docs/design/`，设计图在 `docs/design/assets/`。
 
-### D2. 学习伴侣是当前会话的一个视图标签页
+### D2. 学习伴侣是当前会话的一个视图标签页（被 D12 取代，最终被 D19 取代）
 
-注册到 `conversation.view`（与 对话 / 轨迹 / 统计 并列），跟随当前会话切换。标签页内左侧是对话区域，右侧是地图 / 笔记。
+注册到 `conversation.view`，随当前会话切换。
 
-### D3. 学习管理是全局主面板
+### D3. 学习管理是全局主面板（被 D12 细化，最终被 D19 取代）
 
-通过 `sidebar.panellist` 入口 + `main` 主面板（key `study-manager`）提供，不随会话切换。内容是真实目录树 + 学习项目节点；勾选一个或多个目录后新建学习项目。
+通过 `sidebar.panellist` + `main` 主面板提供。
 
-### D4. 一个学习项目 = 一个学习内容
+### D4. 一个学习项目 = 一个学习内容（被 D16 取消）
 
-项目归属一个目录（`ownerDir`，项目节点显示在它下面），可关联多个来源目录（`sourceDirs` 只读）；同一目录可挂多个项目；项目通常绑定一个主会话。
+项目归属目录、可关联来源目录、绑定主会话。
 
-### D5. 侧问线程默认 fork 到锚定轮次
+> D16 起：**取消项目概念**，一个主会话就是一个学习单元。
 
-默认 `contextMode: 'fork'`，在锚定轮次末尾（`turn/end` 的 seq）fork；可改为摘要线程（`summary`）或引用线程（`reference`）。锚点与卡片结构不随模式变化。
+### D5. 侧问节点默认 fork 到锚定轮次（被 D13/D14 细化）
 
-### D6. 追问不产生新连线
+默认在父会话锚定回答所在轮的 `turn/end` 处 fork，继承到该处的完整前缀。
 
-卡片内继续追问只是线程序列追加；只有从卡片内某条消息“再侧问”才生成子卡片（锚点在那个消息上）。子卡片用引用线程，避免 DSH 不接受 side 源 fork 的限制。
+### D6. 追问不产生新连线；子卡片用 reference 线程（被 D13/D14 取代）
+
+> D13 起：节点内继续追问只是该会话内追加；只有“再侧问”生成子节点。子节点按 D14 的 fork 路线创建，不再用 reference 线程。
 
 ### D7. 笔记生成有两条路径，默认无 agent
 
 - **直接路径（默认）**：StudyCorpus → 模板（Handlebars）→ `note.md`/`note.html`，不需要模型。
-- **agent 路径（可选）**：StudyCorpus + `prompt.md` → `study-note` 预设 → 带锚点的讲稿源文本 → 同一套模板渲染。
+- **agent 路径（可选）**：StudyCorpus + `prompt.md` → 默认模型一次性调用 → 带锚点讲稿 → 同一套模板渲染。
 - 两条路径共用 StudyCorpus 与版本目录；每次生成写新版本，不覆盖旧版本。
+- 实现注记：agent 路径用 `ctx.llm` 一次性调用（`src/host/agent.ts`），不建独立会话/预设、无进度/取消 UI；`prompt.md` 模板可编辑。D18 起另有第三条触发路径：study preset 对话里的 `study_generate_note` 工具。
 
 ### D8. 锚点与元数据存工作区 `.study/`
 
-StudyMap、项目、笔记版本元数据存工作区 `.study/`（相对路径），不写入 Session 事件类型，也不修改主会话。Session 日志仍是问答内容的事实来源。
+StudyTree、笔记版本元数据、模板存工作区 `.study/`（相对路径），不写 Session 事件类型，不改主会话。Session 日志是问答内容的事实来源。
 
 ### D9. 侧问问答属于独立会话，不影响主线
 
-主线 Session 日志不会被侧问写入；侧问线程使用 DSH 会话机制（可重试、可历史、可继续追问）。
+主线 Session 日志不被侧问写入；侧问节点是真实 DSH 会话（可重试、可历史、可继续追问）。
 
 ## 已定（实现阶段追加）
 
-### D10. 学习伴侣左栏不嵌入原生对话（2026-12-15，用户确认走推荐方案）
+### D10. 学习伴侣左栏不嵌入原生对话（被 D12 取代）
 
-- DSH 的 `conversation.view` 与外层 composer 共享一个 `conversation.content`，在视图内再嵌原生 Chat 会出现双输入框（G1）。
-- 因此学习伴侣左栏改为**只读主线轮次列表**：每个轮次显示问题与最终文本回答，可展开。完整对话与输入仍留在“对话”标签页。
-- 左栏与右栏共用一次 `GET /mainline/:sessionId` 响应；点击轮次联动右栏高亮对应卡片。
-- `CompanionView` 不调用 `renderFactorySlot('conversation.content')`；这条约束写进代码注释，避免后续误改回嵌入方案。
+> 因 `conversation.view` 与外层 composer 共享 `conversation.content`，视图内再嵌 Chat 会双输入框。后由 D12/D19 改用 embedded Chat 解决。
 
-### D11. 首层侧问线程用 side fork，卡片状态从线程日志推导
+### D11. 首层侧问用 side fork，卡片状态从线程日志推导（被 D13/D14 细化）
 
-- 首层侧问（`contextMode: 'fork'`）用 `sessionController.fork({ atSeq, origin: 'side' })`：沿用 DSH 侧问语义，默认不出现在会话列表、不污染主线。
-- 卡片状态不再只信 `map.json`：读取线程时按最后一条人类提问、最后一条助手回答与 `turn/end.reason` 推导 `running/done/failed/stopped`，变化时回写。
-- 子卡片（`anchor.kind === 'card-message'`）固定用 `reference` 线程：DSH 拒绝以 side 会话为 fork 源（G4）。
-- 摘要/引用线程用 `sessionController.create({ cwd })` 新建普通会话，首条消息带上下文包。
+> 状态推导思路保留，但状态成为派生数据（Host 实时计算），不落盘；side fork 不能嵌套，子节点改走 D14 路线。
 
-## 待定（实现阶段追加）
+### D12. 唯一界面是“学习管理”主面板（被 D19 取代）
 
-- Q2（G4/侧栏可见性）：side fork 线程直接不出现在会话列表；是否需要“在右侧边栏打开线程”或“迁移为普通会话”的操作？v0.1 仅在地图卡片内阅读线程。
-- Q3：项目归属目录在创建后是否允许移动；项目删除的默认行为（保留会话与文件只解绑）是否符合预期。v0.1 实现为：删除项目仅从 `projects.json` 移除记录，会话与笔记保留。
-- Q4：模板引擎选 Handlebars 还是其他（Eta/Nunjucks/无引擎的 JS 函数模板）？HTML 导出是否需要内嵌交互脚本。
-- Q5：学习管理中的“来源目录”除了作为只读引用，是否影响笔记保存位置 / 目录树搜索范围。
-- Q6：笔记生成范围：默认“只纳入已收入卡片”还是“全部卡片”；草稿是否默认收入。
-- Q7：是否需要独立安装脚本把插件 icon/模板复制到工作区；模板首次复制时机（首次打开学习伴侣 / 首次生成）。
-- Q8：多工作区支持：只支持当前工作区，还是列表合并多个工作区。
+> 曾要求“对话也在学习管理页面，左主对话右地图/笔记/管理”。D19 起：不建主面板，改为右侧栏统一 Buddy 功能页，主会话留在中间原生对话。
+
+## 已定（2026-12-16，会话树重做）
+
+### D13. 信息架构：会话树 + 路径条（布局被 D19 取代，树模型保留）
+
+- 核心判断：**对话是内容，树是导航**，导航不常驻抢占内容空间。
+- 侧问节点是真实 DSH 会话 + 原生 Chat + 原生 composer；不再有侧问弹窗、自制 Q/A、`askCard`/`followUp`。首问由原生输入框发出，**不自动发送**；选文以原生 quote 预填。
+- **树模型**：横向树（列=深度、纵向=兄弟、SVG 连线、折叠、定位当前节点）；节点卡片显示标题/最后回答摘要/状态点/子节点数/收入标记/＋侧问；卡片不渲染 Markdown；不做跨面板连线；不做自由缩放（固定列宽）。
+- **路径条**：`根›…›当前`，祖先可点、兄弟下拉、`‹n/m›` 翻兄弟、过长折叠中间。
+- D13 原布局（左固定根会话 + 右四页签 + 树悬浮抽屉）被 D19 取代。
+
+### D14. 节点树数据模型 v2 与嵌套 fork 路线
+
+- **数据模型**：`StudyMap{version:1, cards[]}` 升级为 `StudyTree{version:2, rootNodeId, nodes[]}`。节点 `StudyNode{ id, sessionId, parentNodeId?, anchor?, title?, included, createdAt, updatedAt }`。根节点 `sessionId=主会话`，无 parent/anchor。旧 v1 数据直接重置为 v2（不迁移）。
+- **状态与摘要派生**：`status`（draft/running/done/failed/stopped/missing）、自动标题、最后回答摘要由 Host 从各节点会话事件派生（`ownEvents` 切 fork 继承前缀），不写回树文件。
+- **上下文模式**：只有 `fork`；删除 summary/reference 与 card-message 锚点；子节点锚点 `{kind:'turn'|'quote', turn, seq, quote?}` 指向父会话某轮最终回答。
+- **删除语义**：删除节点 = 只从树移除该节点及子树，**保留底层会话日志**；子树含运行中节点先确认；不支持拖拽改父。
+- **笔记**：按树前序遍历，根固定收入，其余默认收入可取消；每节点只取自己问答（`ownEvents`）。
+- **嵌套 fork 硬约束**：DSH 0.3.0-rc.2 的 `sessionController.fork({origin:'side'})` 拒绝以 side 会话为源（“a side conversation cannot be the source of another side conversation”；side 族是“主会话+一层直接子会话”的扁平组）。sidechat 插件也同样拦截。
+- **fork 路线（按 A→B→C）**：
+  - **A（先 spike）**：Host 用 `ctx.agents.create` + `buildForkSeed` 自建子会话，header `origin:'side', parentSession:<真实父节点>`，实现任意深度嵌套且不进侧栏。需隔离宿主验证侧栏隐藏/父子关系/标题/模型/权限/嵌入 Chat/归档/重启恢复。
+  - **B（A 阻断时退化）**：所有节点都是根的一层 side（`parentSession=根`），真实父子只存插件树；种子仍从真实父会话锚点前缀构建。
+  - **C（最后手段）**：子节点为普通 fork 会话，会出现在侧栏。
+- spike 结论回写本节与 07-gaps 后再恢复实现。
+
+### D15. 节点权限与生命周期
+
+- 节点会话默认**只读预设**（`permissionPresets.set(session,'read-only')`）；需要写权限时用户在节点对话里显式调整。
+- **创建幂等**：创建子节点带 `requestKey`，重复请求返回已建节点。
+- **retain/release**：侧问对话在 effect 中 `ctx.sessions.retain(nodeSessionId,{source:'studyBuddy',facets:{conversation:true}})`，卸载/切换 release；`setInheritedHistoryFolded(true)` 折叠继承前缀，释放恢复 false。
+- **草稿**：每个节点会话草稿由 DSH 按会话持久化（`dsh.conversation.<sessionId>`），切节点/刷新自动恢复。
+- **运行中切换**：节点生成中可切走，Host 继续跑；树/页签状态点持续显示；切回重接事件流（spike 验证）。
+
+## 已定（2026-12-16 下午，取消项目 + 右侧设置 + 专用 preset）
+
+### D16. 取消项目概念：一个 session 就是一个学习单元
+
+- 没有“项目”实体、项目管理页、归属/来源目录、目录树勾选建项目。取代 D4。
+- 主会话是普通 session，DSH 的列表、搜索、归档、固定、工具、模型选择天然兼容。
+- 侧问节点是 `origin:'side'` 会话，DSH 侧栏 `sessionVisible` 硬性过滤 side，**不进左侧列表**。
+- 数据：一个主会话一棵会话树，存 `.study/trees/<mainSessionId>.json`（原 `maps/` 改名 `trees/`）；不再有 `projects.json`。
+
+### D17. 右侧 Buddy 能力（页签形态被 D19 细化）
+
+- 右侧 Buddy 能力含：侧问对话（来源条 + 路径条 + 原生 Chat）、会话树、笔记、设置。
+- **来源条**（借鉴 sidecar ForkContext）：`Fork 自第 N 轮 ↗` / `落后 M 轮 ↗` / `父会话最新 ↗`；选中句显示为引用 chip。
+- **笔记/生成文件预览走原生文件预览**（`ui-sidebar-files`/`documentpreview`），Buddy 只生成并写入工作区，用原生预览打开，不自做渲染器。
+- **入口**：原生 Chat 回答操作行“↗ 侧问”（`conversation.chat.assistant-actions`）与选文浮条“↗ 引用并侧问”（`conversation.chat.selection-actions`）；树/节点卡片“＋”。可选：主会话行 trailing 标记（`sidebar.session.row.trailing`）。
+- D17 原“设置只走全局 settings.section、不占右栏”被 D19 改为：设置纳入右侧 Buddy 功能页。
+
+### D18. 专用 study preset + 主对话内生成笔记的工具
+
+- **D18.1 专用 preset**：`@deepseek-ai/dsh-agent-preset` 的 `PresetDefinition { id:'study', name, description, plugins:[...] }`（已核实：`AgentPreset` 类 `inject=['agentPresets']`，`Service.init` 中 `ctx.agentPresets.register(config)`）。组合：学习导向 system prompt 分区 + 笔记工具。新建会话选该 preset 即进入学习模式。
+- **D18.2 笔记工具**：`ctx.tools.register(defineTool({...}))` 注册 `study_generate_note`（参考 `tool-session-query` 的注册法）。在该 preset 对话里模型可调用：读取当前会话树每个节点（`ownEvents`）→ 走 D7 直接/agent 路径 → 工作区生成 `note.md`/`note.html`。
+  - 签名（草案）：`{ mode?:'direct'|'agent', includeAll?:boolean }` → `{ versionId, notePath, htmlPath, stats }`。
+  - 复用 `StudyService` 的 corpus 构建与渲染。
+  - 工具引导写进 description/参数描述（DSH 约定：新工具引导放 schema，不放 guidance section）。
+- **D18.3 设置内容**（纳入右侧 Buddy 功能页“设置”子视图）：preset system prompt 模板（`.study/templates/study-preset.md`）、笔记模板（direct/note/prompt）、笔记默认范围（已收入/全部）、默认上下文模式（fork）、侧问节点默认只读开关、笔记输出目录。设置经 `configForms` 持久化；preset 的 system prompt 分区与工具运行时读取。
+- **system prompt 注入**：preset 内 `ctx.systemPrompt.section({ name:'study-buddy', order, text })`；文本由设置模板渲染。
+
+## 已定（2026-12-16 最终，用户截图定形）
+
+### D19. 最终形态：右侧栏统一 Study Buddy 功能页，主会话留在中间原生对话
+
+用户截图明确：主会话就是中间原生 main 对话（不动）；**Study Buddy 是右侧栏的一个功能入口，点进去是一个统一功能页，内部含 侧问对话 / 会话树 / 笔记 / 设置**。不是右栏并列一堆 Buddy 页签，也不是另开主面板。
+
+- **不建主面板、不注册 `conversation.view`、不替换左侧栏**。中间主会话、左侧栏、搜索、归档等全原生。取代 D12、D13 的布局、D16 的页签散落形态。
+- **右侧栏入口**：注册一个 Buddy 页签类型（`sidebarRightTabs.register({ id:'study-buddy', kind:'study-buddy', guide:[{ id:'study-buddy', title, icon, order }] })` + `slots.register({ name:'sidebar.right.pane.tab', key:'study-buddy' })`）。guide 目录里出现一个“Study Buddy”入口胶囊（已核实 `SidebarRightTabDefinition.guide[]` 机制，与 sidecar 历史入口同款）。
+- **Buddy 功能页内部**：顶部子视图切换 **侧问对话 / 会话树 / 笔记 / 设置**（SegmentedTabs）。
+  - **侧问对话**：当前节点的来源条 + 路径条 + 原生 Chat + composer。
+  - **会话树**：当前主会话的整棵树，点节点 → 切到“侧问对话”子视图并定位。
+  - **笔记**：生成/版本/预览/导出（预览走原生文件预览）。
+  - **设置**：D18.3 的全部设置项（preset prompt/模板/范围/只读/目录），在功能页内编辑，`configForms` 持久化。
+- **侧问动作**：中间主会话或某节点里点“侧问”→ 打开右栏 Buddy 页签并切到“侧问对话”子视图聚焦新节点。
+- **页签随主会话切换**：`sidebar.right.pane.tab` 是 session scope，Buddy 页签内容随中间主会话变化。
+- **同一时间只渲染一个节点 Chat**；切节点 release 旧 retain、建立新 retain。
+
+## 待定
+
+- Q2（侧栏可见性）：是否需要“在 DSH 主侧栏打开某节点会话”或“迁移为普通会话”？节点是 side origin，默认不进侧栏。
+- Q4：HTML 导出是否需要内嵌交互脚本（当前无远程脚本、无 CDN，仅内联样式）。
+- Q9：嵌套 fork 路线 A 的 spike 结论（D14）；不通过则记录退 B 的原因。
+- Q10：study preset 用 bundle patch 声明式注册（`@deepseek-ai/dsh-agent-preset` 已核实可行），是否在默认 profile 启用、是否设为可选默认。
+- Q11：笔记工具只在 study preset 内注册（推荐），普通会话用右栏 Buddy 笔记子视图生成；spike 验证工具作用域。
+
+## 界面文案 / locale
+
+- locale 元数据标题“Study Buddy / 学习伴侣”，描述“在任意会话里侧问出会话树，并一键生成 Markdown/HTML 笔记”。
+- 客户端字典：`sideAsk`/`quoteAsk`、`buddy.*`（功能页）、`view.chat`（侧问对话）/`view.tree`（会话树）/`view.notes`（笔记）/`view.settings`（设置）、`source.*`（来源条）、`path.*`（路径条）、`node.*`（节点状态/操作）、`notes.*`、`settings.*`、`preset.*`。
