@@ -9,8 +9,8 @@
 ### 本地检查（通过）
 
 - `pnpm check`（tsc --noEmit）：0 错误。
-- `pnpm test`（vitest run）：6 个测试文件、27 个测试全部通过（tree/corpus/layout/settings/preset-prompt/preset-service）。
-- `pnpm build`：通过，产出 `lib/index.js`（48.9 kB）、`lib/client.js`（52.9 kB）、`lib/types`。
+- `pnpm test`（vitest run）：7 个测试文件、31 个测试全部通过（tree/corpus/layout/settings/preset-prompt/preset-service/references）。
+- `pnpm build`：通过，产出 `lib/index.js`（约 49 kB）、`lib/client.js`（约 88 kB）、`lib/types`。
 
 ### 隔离环境
 
@@ -43,7 +43,17 @@
 - **Study preset 不显示** → 子插件缺 `inject`（`tools`/`systemPrompt`）导致 preset broken；补齐并拆分 preset patch 文件后显示。
 - 右侧仍渲染主会话 → `ChatView` 不再渲染根节点（只渲染侧问节点），无节点时显示引导。
 - 树里出现“待提问”空节点 → `TreeView` 过滤 `status === 'draft'` 的节点，不参与布局与渲染。
-- 选文动作只是一个图标 → 改为带边框的“详细追问”文字按钮；点击后选文经原生 `insertQuote` 进入节点 composer（蓝色引用）。
+- 选文动作只是一个图标 → 改为带边框的“详细追问”文字按钮（现已改自管菜单，见下）。
+
+### 引用模型与选文菜单（本轮新增，已真实浏览器验证）
+
+- **结构化引用**：`StudyReference {parentSessionId, sourceMessageId, sourceSeq, sourceKind:'selection'|'turn', quote}` 序列化为 `<study_reference>JSON</study_reference>`，经 `uiConversation.userText.register` 规则 + `conversation.user.text.node` 槽位渲染 `ReferenceChip`（`src/client/references.tsx`、`src/core/references.ts`）。
+- **选文菜单**（学 sidecar）：自管 `shell.overlay` 组件 `StudySelectionOverlay`（`src/client/selection-overlay.tsx`），监听 pointerup/selectionchange，只在助手消息内选文时弹出，菜单项：**追加到当前侧问**（右侧有激活侧问节点时）/ **详细追问**（新建节点）/ **引用到主会话**。原因：原生 message-quotes 浮条在菜单点击外部指针时会关闭导致 `onSelect` 丢失，故改为 overlay 自管。
+- **回答菜单**：`assistant-actions` 的“侧问”改为 `Menu`（portal）：追加到当前侧问 / 从此回合新建侧问。
+- **引用进输入框**：`insertReferenceForSession` 用 `ctx.conversation.input.for(binding.ctx).insertReference(...)` + `InputActions.captureInsertion()/persistDraft()` + `input.focus()`；通过 `conversation.input.dock` 槽位的 `InputBridge` 按 sessionId 记录 `InputActions`。
+- **已真实验证**：① 选中主会话回答文字 → 弹出菜单；② 点“引用到主会话” → 主会话 composer 出现蓝色引用芯片「选文 · Cube 单元…」+ toast；③ 点“详细追问” → 新建节点并自动切到侧问子视图（来源条“Fork 自第 1 轮 ↗”、路径条、引用 chip）；④ 在右侧选中节点后再次选文 → 菜单出现“追加到当前侧问”，点击后节点 composer 出现引用芯片 + toast。
+- **UI 优化**：页签改原生 `SegmentedTabs`；节点卡片改 `StateDot`/`Tag`；工具条/节点条/设置/笔记改用 `Button`/`Checkbox`/`Input`；来源条改为可点击“Fork 自第 N 轮 ↗”跳回来源轮次；新增原生 `Toast`（shell.overlay）；树自动滚到当前节点。
+- **待改进**：选文“引用到主会话”的 `sourceSeq` 目前取主会话最新轮的 seq（非选文所在轮的精确 seq）；`study_generate_note` 的 `mode` 等参数未在 UI 暴露。
 
 ### 未验证 / 已知限制
 

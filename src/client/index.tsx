@@ -9,9 +9,13 @@ import type {} from "@deepseek-ai/dsh-api-session-controller/client"
 import type {} from "@deepseek-ai/dsh-message-quotes/client"
 import { BuddyPage, type BuddyShared } from "./buddy/BuddyPage.tsx"
 import { BuddyConversation } from "./buddy/EmbeddedChat.tsx"
-import { SideAskAction, SelectionAskAction } from "./ask/SideAskActions.tsx"
+import { SideAskAction } from "./ask/SideAskActions.tsx"
 import { IconAsk } from "./icons.tsx"
-import { createRevisionStore, createToastStore, createSideAskTargetStore } from "./store.ts"
+import { createRevisionStore, createToastStore, createSideAskTargetStore, createPendingReferenceStore } from "./store.ts"
+import { registerStudyReferences } from "./references.tsx"
+import { InputBridge } from "./input-bridge.tsx"
+import { ToastOverlay } from "./toast-overlay.tsx"
+import { StudySelectionOverlay } from "./selection-overlay.tsx"
 
 declare module "@deepseek-ai/dsh-api-session-controller/client" {
   interface SessionReferenceSourceMap { studyBuddy: unknown }
@@ -27,7 +31,7 @@ export const BUDDY_KIND = "study-buddy"
 
 export const inject = [
   "slots", "locale", "sessions", "uiConversation", "conversation",
-  "sidebarRight", "sidebarRightTabs", "configForms",
+  "sidebarRight", "sidebarRightTabs", "configForms", "inputTriggers", "uiWorkspace",
 ]
 
 /** Activate the Client plugin. */
@@ -35,7 +39,28 @@ export function apply(ctx: Context): void {
   const revision = createRevisionStore()
   const toast = createToastStore()
   const sideAskTarget = createSideAskTargetStore()
-  const shared: BuddyShared = { ctx, revision, toast, sideAskTarget }
+  const pendingReference = createPendingReferenceStore()
+  const shared: BuddyShared = { ctx, revision, toast, sideAskTarget, pendingReference }
+
+  ctx.effect(() => registerStudyReferences(ctx, shared), "study-buddy: references")
+
+  // Record every conversation composer's InputActions by session so references can be inserted.
+  ctx.slots.inject("conversation.input.dock", () => ctx.slots.register({
+    name: "conversation.input.dock",
+    id: "study-buddy-input-bridge",
+  }, InputBridge))
+
+  ctx.slots.inject("shell.overlay", () => ctx.slots.register({
+    name: "shell.overlay",
+    id: "study-buddy-toast",
+    order: 60,
+  }, (props) => <ToastOverlay {...props} shared={shared} />))
+
+  ctx.slots.inject("shell.overlay", () => ctx.slots.register({
+    name: "shell.overlay",
+    id: "study-buddy-selection",
+    order: 70,
+  }, (props) => <StudySelectionOverlay {...props} shared={shared} />))
 
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: BUDDY_KIND,
@@ -69,9 +94,6 @@ export function apply(ctx: Context): void {
     locale: "study-buddy",
   }, (props) => <SideAskAction {...props} shared={shared} />))
 
-  ctx.slots.inject("conversation.chat.selection-actions", () => ctx.slots.register({
-    name: "conversation.chat.selection-actions",
-    id: "study-buddy-quote-ask",
-    locale: "study-buddy",
-  }, (props) => <SelectionAskAction {...props} shared={shared} />))
+  // Selection actions are rendered by the StudySelectionOverlay in shell.overlay so the
+  // native message-quotes pill does not dismiss the menu on outside pointer events.
 }

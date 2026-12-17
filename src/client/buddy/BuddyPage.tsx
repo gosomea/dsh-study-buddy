@@ -6,6 +6,7 @@ import type { SessionId } from "@deepseek-ai/dsh-session/types"
 import type { StudyTreeView } from "../../contract/types.ts"
 import { studyApi } from "../api.ts"
 import { BUDDY_CSS } from "../styles.ts"
+import { SegmentedTabs } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import { ChatView } from "./ChatView.tsx"
 import { TreeView } from "./TreeView.tsx"
 import { NotesView } from "./NotesView.tsx"
@@ -14,18 +15,35 @@ import { SettingsView } from "./SettingsView.tsx"
 export interface BuddyShared {
   ctx: Context
   revision: { getSnapshot(): number; subscribe(l: () => void): () => void; bump(): void }
-  toast: { show(message: string, tone?: "success"): void; clear(): void }
-  sideAskTarget: { getSnapshot(): { nodeId: string } | undefined; subscribe(l: () => void): () => void; set(nodeId: string): void; clear(): void }
+  toast: { show(message: string, tone?: "success"): void; clear(): void; getSnapshot(): import("../store.ts").ToastState | undefined; subscribe(l: () => void): () => void }
+  sideAskTarget: {
+    getSnapshot(): { nodeId: string; reference?: import("../../core/references.ts").StudyReference } | undefined
+    subscribe(l: () => void): () => void
+    set(nodeId: string, reference?: import("../../core/references.ts").StudyReference): void
+    focusNode(nodeId: string): void
+    getActiveNode(): { nodeId: string } | undefined
+    markActive(nodeId: string | undefined): void
+    clear(): void
+  }
+  pendingReference: {
+    getSnapshot(): import("../store.ts").PendingReference | undefined
+    subscribe(l: () => void): () => void
+    set(value: import("../store.ts").PendingReference): void
+    clear(): void
+  }
 }
 
 export type BuddyViewId = "chat" | "tree" | "notes" | "settings"
 
+const VIEW_LABELS: Record<BuddyViewId, string> = { chat: "侧问", tree: "会话树", notes: "笔记", settings: "设置" }
 const VIEWS: { id: BuddyViewId; zh: string }[] = [
   { id: "chat", zh: "侧问" },
   { id: "tree", zh: "会话树" },
   { id: "notes", zh: "笔记" },
   { id: "settings", zh: "设置" },
 ]
+
+const TABS = VIEWS.map(view => ({ value: view.id, label: VIEW_LABELS[view.id], id: `sb-tab-${view.id}`, panelId: `sb-panel-${view.id}` })) as [{ value: BuddyViewId; label: string; id: string; panelId: string }, ...{ value: BuddyViewId; label: string; id: string; panelId: string }[]]
 
 interface UiState {
   activeView: BuddyViewId
@@ -51,15 +69,19 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
 
   useEffect(() => { setUi(readUi(sessionId)) }, [sessionId])
 
-  // A new side-ask focuses the chat sub-view on the new node.
+  // A new side-ask focuses the chat sub-view on the new node. Apply a target that
+  // arrived before this page mounted (openTabIn mounts asynchronously), then watch.
   useEffect(() => {
-    return shared.sideAskTarget.subscribe(() => {
+    const apply = (): void => {
       const target = shared.sideAskTarget.getSnapshot()
       if (target !== undefined) {
         setUi(prev => ({ ...prev, activeView: "chat", activeNodeId: target.nodeId }))
+        shared.sideAskTarget.markActive(target.nodeId)
         shared.sideAskTarget.clear()
       }
-    })
+    }
+    apply()
+    return shared.sideAskTarget.subscribe(apply)
   }, [shared])
 
   useEffect(() => {
@@ -81,6 +103,7 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
 
   const openNode = (nodeId: string): void => {
     patchUi({ activeView: "chat", activeNodeId: nodeId })
+    shared.sideAskTarget.markActive(nodeId)
   }
 
   const activeNodeId: string | undefined = ui.activeNodeId ?? tree?.tree.rootNodeId
@@ -103,12 +126,10 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
   return (
     <div className="sb-page">
       <style>{BUDDY_CSS}</style>
-      <div className="sb-tabs" role="tablist">
-        {VIEWS.map(view => (
-          <button key={view.id} role="tab" aria-selected={ui.activeView === view.id} className="sb-path-item" data-current={ui.activeView === view.id} onClick={() => patchUi({ activeView: view.id })}>{view.zh}</button>
-        ))}
+      <div className="sb-tabs">
+        <SegmentedTabs items={TABS} value={ui.activeView} onChange={(value) => patchUi({ activeView: value })} label="Study Buddy 视图" size="sm" />
       </div>
-      <div className="sb-body">{content}</div>
+      <div className="sb-body" role="tabpanel" id={`sb-panel-${ui.activeView}`} aria-labelledby={`sb-tab-${ui.activeView}`}>{content}</div>
     </div>
   )
 }

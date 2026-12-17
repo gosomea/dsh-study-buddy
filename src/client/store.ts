@@ -57,21 +57,58 @@ export interface ToastState {
   tone?: 'success'
 }
 
-/** Pending side-ask navigation target: which node the Buddy chat view should focus. */
+/** Pending reference chip to insert into a side-question node composer. */
+export interface PendingReference {
+  nodeId: string
+  sessionId: string
+  reference: import("../core/references.ts").StudyReference
+}
+
+/** Pending side-ask navigation target and the active side-question node. */
 export interface SideAskTargetStore {
-  getSnapshot(): { nodeId: string } | undefined
+  getSnapshot(): { nodeId: string; reference?: import("../core/references.ts").StudyReference } | undefined
   subscribe(listener: () => void): () => void
-  set(nodeId: string): void
+  /** Ask the Buddy page to focus a node (optionally with a reference to seed the composer). */
+  set(nodeId: string, reference?: import("../core/references.ts").StudyReference): void
+  /** Focus an existing node without creating a new one. */
+  focusNode(nodeId: string): void
+  /** Read the node currently focused in the Buddy chat view (undefined when none). */
+  getActiveNode(): { nodeId: string } | undefined
+  /** Record which node the chat view is showing. */
+  markActive(nodeId: string | undefined): void
   clear(): void
 }
 
 /** Create the pending side-ask target store. */
 export function createSideAskTargetStore(): SideAskTargetStore {
-  const store = createSnapshotStore<{ nodeId: string } | undefined>(undefined)
+  const store = createSnapshotStore<{ nodeId: string; reference?: import("../core/references.ts").StudyReference } | undefined>(undefined)
+  let active: { nodeId: string } | undefined
   return {
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
-    set: (nodeId) => { store.set({ nodeId }) },
+    set: (nodeId, reference) => { store.set({ nodeId, ...(reference === undefined ? {} : { reference }) }) },
+    focusNode: (nodeId) => { store.set({ nodeId }) },
+    getActiveNode: () => active,
+    markActive: (nodeId) => { active = nodeId === undefined ? undefined : { nodeId } },
+    clear: () => { store.set(undefined) },
+  }
+}
+
+/** One pending reference insertion targeted at a node composer. */
+export interface PendingReferenceStore {
+  getSnapshot(): PendingReference | undefined
+  subscribe(listener: () => void): () => void
+  set(value: PendingReference): void
+  clear(): void
+}
+
+/** Create the pending reference insertion store. */
+export function createPendingReferenceStore(): PendingReferenceStore {
+  const store = createSnapshotStore<PendingReference | undefined>(undefined)
+  return {
+    getSnapshot: store.getSnapshot,
+    subscribe: store.subscribe,
+    set: (value) => { store.set(value) },
     clear: () => { store.set(undefined) },
   }
 }

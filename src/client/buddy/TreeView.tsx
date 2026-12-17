@@ -7,6 +7,7 @@ import { layoutTree, edgePath } from "../tree/layout.ts"
 import { NodeCard } from "../tree/NodeCard.tsx"
 import { IconPlus, IconRefresh } from "../icons.tsx"
 import { studyApi } from "../api.ts"
+import { Button } from "@deepseek-ai/dsh-client-ui-primitives/client"
 
 /** Hide draft (not-yet-asked) nodes from the tree so an empty side-ask never shows a node. */
 function visibleTree(tree: StudyTreeView): StudyTreeView["tree"] {
@@ -59,7 +60,7 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
       <div className="sb-center">
         <div>还没有侧问。</div>
         <div>在主会话回答旁点“侧问”，或选中一句话“详细追问”。</div>
-        <button className="sb-path-item" onClick={() => { void onSideAskRoot() }}><IconPlus size={14} /> 侧问</button>
+        <Button size="sm" variant="ghost" icon={<IconPlus size={14} />} onClick={() => { void onSideAskRoot() }}>侧问</Button>
       </div>
     )
   }
@@ -67,10 +68,10 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <div className="sb-toolbar">
-        <button className="sb-path-item" onClick={onExpandAll}>全部展开</button>
-        <button className="sb-path-item" onClick={onCollapseAll}>全部折叠</button>
+        <Button size="sm" variant="ghost" onClick={onExpandAll}>全部展开</Button>
+        <Button size="sm" variant="ghost" onClick={onCollapseAll}>全部折叠</Button>
         <div className="sb-spacer" />
-        <button className="sb-iconbtn" title="刷新" onClick={() => shared.revision.bump()}><IconRefresh size={14} /></button>
+        <Button size="sm" variant="ghost" icon={<IconRefresh size={14} />} onClick={() => shared.revision.bump()} aria-label="刷新" title="刷新" />
       </div>
       <div className="sb-tree" ref={scroller}>
         <div className="sb-tree-inner" style={{ width: layout.width, height: layout.height }}>

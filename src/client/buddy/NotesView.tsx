@@ -6,6 +6,7 @@ import type { BuddyShared } from "./BuddyPage.tsx"
 import { studyApi } from "../api.ts"
 import { IconCopy, IconDownload, IconNote, IconRefresh } from "../icons.tsx"
 import type { ISessions } from "@deepseek-ai/dsh-api-session-controller/client"
+import { Button, Checkbox, Tag } from "@deepseek-ai/dsh-client-ui-primitives/client"
 
 export function NotesView({ sessionId, shared }: { sessionId: string; shared: BuddyShared }) {
   const [versions, setVersions] = useState<StudyNoteVersionMeta[]>([])
@@ -73,16 +74,13 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
   return (
     <div className="sb-notes">
       <div className="sb-toolbar">
-        <button className="sb-path-item" disabled={busy !== undefined} onClick={() => { void generate(false) }}>{busy === "direct" ? "正在生成…" : "生成笔记"}</button>
-        <button className="sb-path-item" disabled={busy !== undefined} onClick={() => { if (window.confirm("用 agent 整理会消耗模型调用，继续？")) void generate(true) }}>用 agent 整理</button>
+        <Button size="sm" variant="ghost" disabled={busy !== undefined} onClick={() => { void generate(false) }}>{busy === "direct" ? "正在生成…" : "生成笔记"}</Button>
+        <Button size="sm" variant="ghost" disabled={busy !== undefined} onClick={() => { if (window.confirm("用 agent 整理会消耗模型调用，继续？")) void generate(true) }}>用 agent 整理</Button>
         <div className="sb-spacer" />
-        <button className="sb-iconbtn" title="刷新" onClick={() => { void reload() }}><IconRefresh size={14} /></button>
+        <Button size="sm" variant="ghost" icon={<IconRefresh size={14} />} onClick={() => { void reload() }} aria-label="刷新" title="刷新" />
       </div>
       <div className="sb-toolbar" style={{ borderTop: "none" }}>
-        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
-          <input type="checkbox" checked={includeAll} onChange={e => setIncludeAll(e.target.checked)} />
-          包含全部节点（默认仅已收入）
-        </label>
+        <Checkbox checked={includeAll} onChange={setIncludeAll} label="包含全部节点（默认仅已收入）" />
       </div>
       {error !== undefined && <div role="alert" style={{ padding: "4px 12px", color: "var(--dsw-alias-state-error-primary)", fontSize: 12 }}>{error}</div>}
       <div className="sb-notes-list">
@@ -91,7 +89,7 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
           <div key={v.id} className="sb-version" data-active={v.id === activeId} onClick={() => setActiveId(v.id)}>
             <IconNote size={14} />
             <span style={{ fontSize: 12 }}>{new Date(v.createdAt).toLocaleString()}</span>
-            <span className="sb-tag">{v.mode}</span>
+            <Tag tone="outline">{v.mode}</Tag>
           </div>
         ))}
       </div>
@@ -100,10 +98,10 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
           ? <div style={{ color: "var(--dsw-alias-label-tertiary)" }}>选择一个版本预览。</div>
           : <>
               <div className="sb-toolbar" style={{ border: "none", padding: 0, marginBottom: 8 }}>
-                <button className="sb-path-item" onClick={() => { void copy() }}><IconCopy size={12} /> 复制 Markdown</button>
-                <button className="sb-path-item" onClick={download}><IconDownload size={12} /> 下载</button>
-                <button className="sb-path-item" onClick={() => { void openInSidebar("md") }}><IconNote size={12} /> 打开 Markdown</button>
-                <button className="sb-path-item" onClick={() => { void openInSidebar("html") }}><IconNote size={12} /> 打开 HTML</button>
+                <Button size="sm" variant="ghost" icon={<IconCopy size={12} />} onClick={() => { void copy() }}>复制 Markdown</Button>
+                <Button size="sm" variant="ghost" icon={<IconDownload size={12} />} onClick={download}>下载</Button>
+                <Button size="sm" variant="ghost" icon={<IconNote size={12} />} onClick={() => { void openInSidebar("md") }}>打开 Markdown</Button>
+                <Button size="sm" variant="ghost" icon={<IconNote size={12} />} onClick={() => { void openInSidebar("html") }}>打开 HTML</Button>
               </div>
               <pre className="sb-md">{markdown}</pre>
             </>}
