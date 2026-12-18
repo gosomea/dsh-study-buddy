@@ -112,3 +112,11 @@
 - **测试/构建**：tsc 0 错误；vitest 8 文件 36 测试通过（新增 layout 偏移/自由拖动、settings 新默认与旧字段丢弃、templates 模板管理 3 测试）；pnpm build 通过（lib/client.js 114 kB）。
 - **限制**：画布拖动与缩放等已自动化验证；深色下新画布与设置页仅沿用 token（未单独截图核对）；“用 AI 整理”在 3098 中产生了 2 个组织节点（两次测试各一次），均有会话保留。
 
+
+### Study 模式工具补全（2026-12-18）
+
+- 新增 5 个 Study preset 工具：`study_read_settings`（读全部设置 + 模板清单）、`study_update_settings`（改 presetPrompt/organizePrompt/templateDir/notesDir）、`study_read_template`、`study_update_template`（Handlebars 保存前校验）、`study_reset_template`。
+- **修复主会话解析**：此前工具用当前会话 id 直接当 mainSessionId，在侧问节点里 `study_read_tree` 读到空树（0 提问），`study_generate_note` 甚至把笔记写到侧问自身的 session 目录。现在 Host 用 `resolveMainSessionId` 沿 `origin:side`/`parentSession` 追溯到主会话，所有树/设置/模板/笔记入口统一解析（service 的 readTreeView/createNode/updateNode/deleteNode/mainline/corpus/notes/settings/templates 均经 mainOf）。
+- **3098 真实验证**：在组织节点里让模型依次调用 `study_read_settings`、`study_read_tree`、`study_read_template`、`study_update_settings`（改 organizePrompt 再改回）、`study_generate_note`；session 日志可见全部 tool/call；设置文件往返后与原值一致（organizePrompt 恢复、presetPrompt 380 字保留）。`study_read_tree` 返回的 corpus 含主线 1 轮 + 3 张有效追问卡（其中同批 organize 节点 2 张），确认能看到全部追问。
+- 单测：新增 `tests/unit/main-session.test.ts`（3 测试：主会话自身、嵌套 side 链条、会话不存在回退），总 9 文件 39 测试通过。
+

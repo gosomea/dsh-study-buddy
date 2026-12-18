@@ -45,6 +45,35 @@ export async function sessionExists(ctx: Context, sessionId: string): Promise<bo
 }
 
 /**
+ * Resolve the main conversation that owns a side-question node session. Side
+ * sessions never nest in DSH (origin:'side' is one level below its main), but
+ * the plugin's own nested forks chain parentSession through the tree depth.
+ * @param ctx - Host context.
+ * @param sessionId - Any conversation session id (main or side).
+ * @returns The root (non-side) session id; the input itself when unknown.
+ */
+export async function resolveMainSessionId(ctx: Context, sessionId: string): Promise<string> {
+  let cursor = sessionId
+  const seen = new Set<string>()
+  while (!seen.has(cursor)) {
+    seen.add(cursor)
+    try {
+      const observation = await ctx.sessionQuery.observeSession(cursor as SessionId)
+      try {
+        const header = observation.header
+        if (header.origin !== "side" || header.parentSession === undefined) return cursor
+        cursor = String(header.parentSession)
+      } finally {
+        observation[Symbol.dispose]?.()
+      }
+    } catch {
+      return cursor
+    }
+  }
+  return cursor
+}
+
+/**
  * Create a nested side-question child session by forking its parent at an anchor seq.
  * The public sessionController.fork rejects side sources, so the fork is built
  * directly with agents.create + buildForkSeed, mirroring sidechat's forkSideConversation.

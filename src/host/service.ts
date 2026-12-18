@@ -18,7 +18,7 @@ import { loadTemplates, TEMPLATE_FILES, compileTemplate } from "../core/template
 import { BUILTIN_TEMPLATES } from "../core/builtin-templates.ts"
 import { readSettings, writeSettings } from "../core/settings.ts"
 import type { StudySettings } from "../contract/types.ts"
-import { forkNestedSideSession, readSessionEvents, readSessionTitle, sessionExists } from "./sessions.ts"
+import { forkNestedSideSession, readSessionEvents, readSessionTitle, resolveMainSessionId, sessionExists } from "./sessions.ts"
 import { generateAgentSource } from "./agent.ts"
 
 export class StudyServiceError extends Error {
@@ -69,8 +69,14 @@ export class StudyService {
     return { tree, workspace }
   }
 
+  /** Resolve a side-question node session to its owning main conversation. */
+  private async mainOf(sessionId: string): Promise<string> {
+    return resolveMainSessionId(this.ctx, sessionId)
+  }
+
   /** Read the full tree with every node's derived view state. */
-  async readTreeView(mainSessionId: string): Promise<StudyTreeView> {
+  async readTreeView(sessionId: string): Promise<StudyTreeView> {
+    const mainSessionId = await this.mainOf(sessionId)
     const { tree } = await this.readTree(mainSessionId)
     const nodes: Record<string, StudyNodeView> = {}
     await Promise.all(tree.nodes.map(async node => {
@@ -129,7 +135,8 @@ export class StudyService {
   }
 
   /** Create a child node by forking its parent at the anchor. Idempotent by requestKey. */
-  async createNode(mainSessionId: string, request: CreateNodeRequest): Promise<StudyNode> {
+  async createNode(sessionId: string, request: CreateNodeRequest): Promise<StudyNode> {
+    const mainSessionId = await this.mainOf(sessionId)
     return this.serialize(`tree:${mainSessionId}`, async () => {
       const { tree, workspace } = await this.readTree(mainSessionId)
       // Idempotency: the same requestKey returns the already-created node, never a second fork.
@@ -166,7 +173,8 @@ export class StudyService {
   }
 
   /** Update a node's user-editable fields (title, included). */
-  async updateNode(mainSessionId: string, nodeId: string, patch: { title?: string; included?: boolean }): Promise<StudyNode> {
+  async updateNode(sessionId: string, nodeId: string, patch: { title?: string; included?: boolean }): Promise<StudyNode> {
+    const mainSessionId = await this.mainOf(sessionId)
     return this.serialize(`tree:${mainSessionId}`, async () => {
       const { tree, workspace } = await this.readTree(mainSessionId)
       const node = findNode(tree, nodeId)
@@ -181,7 +189,8 @@ export class StudyService {
   }
 
   /** Delete a node and its subtree from the tree; underlying sessions are kept. */
-  async deleteNode(mainSessionId: string, nodeId: string): Promise<void> {
+  async deleteNode(sessionId: string, nodeId: string): Promise<void> {
+    const mainSessionId = await this.mainOf(sessionId)
     await this.serialize(`tree:${mainSessionId}`, async () => {
       const { tree, workspace } = await this.readTree(mainSessionId)
       if (nodeId === tree.rootNodeId) throw new StudyServiceError("the root node cannot be deleted")
@@ -197,16 +206,17 @@ export class StudyService {
 
   /** Read the workspace settings for a session's workspace. */
   async readSettingsFor(sessionId: string): Promise<StudySettings> {
-    return readSettings(await this.rootOf(sessionId))
+    return readSettings(await this.rootOf(await this.mainOf(sessionId)))
   }
 
   /** Merge and persist workspace settings for a session's workspace. */
   async updateSettingsFor(sessionId: string, patch: Partial<StudySettings>): Promise<StudySettings> {
-    return writeSettings(await this.rootOf(sessionId), patch)
+    return writeSettings(await this.rootOf(await this.mainOf(sessionId)), patch)
   }
 
   /** Extract the main conversation's turns for reference. */
-  async readMainline(mainSessionId: string): Promise<{ turns: ExtractedTurn[]; title: string }> {
+  async readMainline(sessionId: string): Promise<{ turns: ExtractedTurn[]; title: string }> {
+    const mainSessionId = await this.mainOf(sessionId)
     const events = await readSessionEvents(this.ctx, mainSessionId)
     const title = await readSessionTitle(this.ctx, mainSessionId)
     return { turns: extractTurns(events), title }
@@ -215,7 +225,8 @@ export class StudyService {
   // ---- corpus & notes ----
 
   /** Build the note corpus for a main session. Only included, non-draft nodes unless includeAll. */
-  async buildCorpusFor(mainSessionId: string, options: { includeAll?: boolean } = {}): Promise<StudyCorpus> {
+  async buildCorpusFor(sessionId: string, options: { includeAll?: boolean } = {}): Promise<StudyCorpus> {
+    const mainSessionId = await this.mainOf(sessionId)
     const { tree } = await this.readTree(mainSessionId)
     const events = await readSessionEvents(this.ctx, mainSessionId)
     const turns = extractTurns(events)
@@ -244,7 +255,8 @@ export class StudyService {
   }
 
   /** Generate a new note version directly from templates (no model). */
-  async generateDirect(mainSessionId: string, options: { includeAll?: boolean } = {}): Promise<StudyGenerateNoteResult> {
+  async generateDirect(sessionId: string, options: { includeAll?: boolean } = {}): Promise<StudyGenerateNoteResult> {
+    const mainSessionId = await this.mainOf(sessionId)
     const workspace = await this.rootOf(mainSessionId)
     const settings = await readSettings(workspace)
     const mergedOptions = { includeAll: options.includeAll ?? false }
@@ -255,7 +267,8 @@ export class StudyService {
   }
 
   /** Run the optional agent pass and render the result into a new note version. */
-  async generateAgent(mainSessionId: string, options: { includeAll?: boolean } = {}): Promise<StudyGenerateNoteResult & { warnings: string[] }> {
+  async generateAgent(sessionId: string, options: { includeAll?: boolean } = {}): Promise<StudyGenerateNoteResult & { warnings: string[] }> {
+    const mainSessionId = await this.mainOf(sessionId)
     const workspace = await this.rootOf(mainSessionId)
     const settings = await readSettings(workspace)
     const mergedOptions = { includeAll: options.includeAll ?? false }
@@ -308,6 +321,7 @@ export class StudyService {
    * with the Study preset, with the organize prompt pre-filled in the composer.
    */
   async createOrganizeNode(mainSessionId: string): Promise<{ node: StudyNode; prompt: string }> {
+    mainSessionId = await this.mainOf(mainSessionId)
     const events = await readSessionEvents(this.ctx, mainSessionId)
     const turns = extractTurns(events)
     const last = turns.at(-1)
@@ -325,7 +339,8 @@ export class StudyService {
   }
 
   /** List note versions for a main session (newest first). */
-  async listNoteVersions(mainSessionId: string): Promise<StudyNoteVersionMeta[]> {
+  async listNoteVersions(sessionId: string): Promise<StudyNoteVersionMeta[]> {
+    const mainSessionId = await this.mainOf(sessionId)
     const workspace = await this.rootOf(mainSessionId)
     const { readdir, readFile } = await import("node:fs/promises")
     const base = join(workspace, this.config.notesDir, mainSessionId)
@@ -346,7 +361,8 @@ export class StudyService {
   }
 
   /** Read one note version's files. */
-  async readNoteVersion(mainSessionId: string, versionId: string): Promise<{ meta: unknown; markdown: string; html: string; notePath: string; htmlPath: string }> {
+  async readNoteVersion(sessionId: string, versionId: string): Promise<{ meta: unknown; markdown: string; html: string; notePath: string; htmlPath: string }> {
+    const mainSessionId = await this.mainOf(sessionId)
     const workspace = await this.rootOf(mainSessionId)
     const { readFile } = await import("node:fs/promises")
     const dir = join(workspace, this.config.notesDir, mainSessionId, versionId)
@@ -357,7 +373,8 @@ export class StudyService {
   }
 
   /** Save model-written Markdown as a new note version (rendered through the note templates). */
-  async saveNoteContent(mainSessionId: string, content: string, options: { includeAll?: boolean } = {}): Promise<StudyGenerateNoteResult> {
+  async saveNoteContent(sessionId: string, content: string, options: { includeAll?: boolean } = {}): Promise<StudyGenerateNoteResult> {
+    const mainSessionId = await this.mainOf(sessionId)
     const workspace = await this.rootOf(mainSessionId)
     const settings = await readSettings(workspace)
     const corpus = await this.buildCorpusFor(mainSessionId, { includeAll: options.includeAll ?? true })
@@ -375,7 +392,7 @@ export class StudyService {
 
   /** List the note template files with their current or built-in source. */
   async listTemplatesFor(sessionId: string): Promise<StudyTemplateFile[]> {
-    const workspace = await this.rootOf(sessionId)
+    const workspace = await this.rootOf(await this.mainOf(sessionId))
     const settings = await readSettings(workspace)
     const dir = join(workspace, settings.templateDir)
     const { readFile } = await import("node:fs/promises")
@@ -401,7 +418,7 @@ export class StudyService {
         throw new StudyServiceError(error instanceof Error ? error.message : String(error))
       }
     }
-    const workspace = await this.rootOf(sessionId)
+    const workspace = await this.rootOf(await this.mainOf(sessionId))
     const settings = await readSettings(workspace)
     const dir = join(workspace, settings.templateDir)
     const { mkdir, writeFile } = await import("node:fs/promises")
