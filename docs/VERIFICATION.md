@@ -142,3 +142,9 @@
 
 - 用户反馈「AI 整理笔记（空的、还没发送的）出现在会话树不合理」。修复：`TreeView.visibleTree` 恢复为隐藏**所有** `status === "draft"` 节点（之前为了 organize 节点保留了 `kind === "organize"` 例外）。organizer 节点在发送前只在“侧问”视图里存在，首次发送后 `deriveStatus` 变为 running/done 才出现在树中。
 - 3098 实测：点「用 AI 整理」→ 侧问视图预填 prompt；切到会话树，没有待提问的 organizer 卡片（仍有 4 个已完成节点 + 主线节点）。
+
+### 笔记只输出总结 + 自动迁移旧默认（2026-12-18）
+
+- 改动：prompt.md / organizePrompt 改为只输出总结（无节点地图/节点 ID/锚点标记）；renderAnchors 默认 strip；renderAgentSource 去重复标题；corpus 跳过空节点与 organize 元节点；旧默认逐字匹配时自动换成新默认（用户改过的保留）。
+- 单测：新增 tests/unit/note-anchors.test.ts、tests/unit/note-corpus.test.ts（共 52 测试通过）；tsc 0 错误；build 通过。
+- 3098 实测：设置 API 返回的 organizePrompt 已是“只输出总结正文”，不含 [[turn:N]]；生成直接笔记后正文不含 [[turn|card]]、node_xxx、节点地图（cards=2，空草稿和 organize 节点都被排除）；prompt.md 读取时自动迁移为新版。

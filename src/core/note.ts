@@ -69,13 +69,26 @@ export function renderDirect(
  * @param templates - Note templates.
  * @returns Markdown and HTML documents.
  */
+/** Drop a leading H1 that repeats the topic: note.md.hbs already renders the title. */
+export function stripRepeatedTitle(source: string, topic: string): string {
+  const match = /^\s*#\s+(.+?)\s*(?:\n|$)/.exec(source)
+  if (match === null) return source
+  const heading = (match[1] ?? "").trim()
+  const root = topic.trim()
+  const suffix = heading.startsWith(root) ? heading.slice(root.length).trim() : undefined
+  if (heading !== root && !(suffix !== undefined && suffix !== "" && /^[·\-|：:—]/.test(suffix))) return source
+  return source.slice(match[0].length).replace(/^\s+/, "")
+}
+
 export function renderAgentSource(
   source: string,
   corpus: StudyCorpus,
   templates: Record<TemplateFile, string>,
 ): RenderedNote {
-  const markdownSource = renderAnchors(source, 'markdown')
-  const htmlBody = renderAnchors(inlineMarkdownToHtml(source), 'html')
+  // Notes render no #turn-N/#card-ID targets: drop markers rather than leaving dead links or node ids.
+  const body = stripRepeatedTitle(source, corpus.topic)
+  const markdownSource = renderAnchors(body, 'markdown')
+  const htmlBody = renderAnchors(inlineMarkdownToHtml(body), 'html')
   const context = { topic: corner(corpus.topic), generatedAt: corpus.generatedAt.slice(0, 10), source: '', corpus }
   const markdown = compileTemplate('note.md.hbs', templates['note.md.hbs'])({ ...context, source: markdownSource }).trim() + '\n'
   const html = compileTemplate('note.html.hbs', templates['note.html.hbs'])({ ...context, source: htmlBody }).trim() + '\n'

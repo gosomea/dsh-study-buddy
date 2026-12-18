@@ -240,6 +240,11 @@ export class StudyService {
       const status = deriveStatus(nodeEvents)
       if (options.includeAll !== true && status === "draft") continue
       const qa = extractQaPairs(nodeEvents)
+      // A node with no human question (empty organizer / placeholder) contributes nothing
+      // to a summary; keep it out even when includeAll is requested.
+      if (qa.length === 0) continue
+      // “AI 整理笔记” nodes are note-generation meta conversations, not learning material.
+      if ((node.kind ?? (node.title === "AI 整理笔记" ? "organize" : undefined)) === "organize") continue
       const sessionTitle = await readSessionTitle(this.ctx, node.sessionId)
       nodes.push({
         nodeId: node.id,
@@ -377,7 +382,7 @@ export class StudyService {
     const mainSessionId = await this.mainOf(sessionId)
     const workspace = await this.rootOf(mainSessionId)
     const settings = await readSettings(workspace)
-    const corpus = await this.buildCorpusFor(mainSessionId, { includeAll: options.includeAll ?? true })
+    const corpus = await this.buildCorpusFor(mainSessionId, { includeAll: options.includeAll ?? false })
     const templates = await loadTemplates(join(workspace, settings.templateDir), true)
     const rendered = renderAgentSource(content, corpus, templates)
     return this.writeVersion(workspace, mainSessionId, corpus, "agent", content, rendered, settings.notesDir)

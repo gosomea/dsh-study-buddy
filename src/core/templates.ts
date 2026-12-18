@@ -47,6 +47,12 @@ export async function loadTemplates(dir: string, seed: boolean): Promise<Record<
     let source: string
     try {
       source = await readFile(join(dir, file), 'utf8')
+      // A previously seeded prompt.md that still matches the retired built-in follows the
+      // new summary-only default; a user-edited prompt stays untouched.
+      if (file === 'prompt.md' && source.trim() === LEGACY_PROMPT_MD.trim()) {
+        source = BUILTIN_TEMPLATES[file]
+        await writeFile(join(dir, file), source, 'utf8')
+      }
     } catch (error: unknown) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       if (!seeded) throw new TemplateError(`missing template ${file}`, file)
@@ -58,6 +64,20 @@ export async function loadTemplates(dir: string, seed: boolean): Promise<Record<
   }
   return result
 }
+
+/** The prompt.md built-in shipped before the summary-only default; used to migrate untouched workspaces. */
+export const LEGACY_PROMPT_MD = `你是一位严谨的技术讲义整理者。下面是一个学习会话的素材（主线问答与所有追问）。请把整个学习过程整理成一份可复习的讲义。
+
+要求：
+- 按主题重新组织章节，不要照抄问答顺序。
+- 保留所有关键结论、公式、数字与反例；不确定的内容明确标注“待核实”。
+- 用 [[turn:N]] 引用主线第 N 轮，用 [[card:ID]] 引用某张追问卡片。
+- 只输出 Markdown 正文，不要输出 HTML 骨架，不要包含工具调用。
+- 语言与素材保持一致（中文素材输出中文）。
+
+素材：
+{{corpus}}
+`
 /** Built-in comparison helper used by the default templates. */
 Handlebars.registerHelper('eq', (left: unknown, right: unknown) => left === right)
 Handlebars.registerHelper('json', (value: unknown) => escapeHtml(JSON.stringify(value, null, 2)))

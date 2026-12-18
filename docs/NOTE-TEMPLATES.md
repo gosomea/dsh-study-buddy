@@ -26,11 +26,12 @@
 
 ## agent 讲义源文本锚点
 
-`prompt.md` 引导 agent 输出 `[[turn:N]]` 与 `[[card:ID]]`。渲染时：
+`prompt.md` 与“整理提示词”引导模型只输出总结正文，不要节点地图、节点 ID 或引用标记。旧数据里如果仍有 `[[turn:N]]` 与 `[[card:ID]]`：
 
-- Markdown → `[第 N 轮](#turn-N)`、`[追问 ID](#card-ID)`；
-- HTML → `<a class="study-anchor" href="#...">`；
-- 不认识的标记原样保留。
+- 笔记渲染**默认直接去掉**这些标记（笔记里没有 `#turn-N` / `#card-ID` 目标，不会留下死链或堆在段落末尾的节点 ID）；
+- `renderAnchors(..., { mode: 'label' | 'link' })` 仍可用于需要可读标签或真实锚点的调用方；
+- 格式不合法的标记原样保留；
+- 模型误输出的、与主题重复的开头一级标题会被 `stripRepeatedTitle` 去掉（标题由 `note.md.hbs` 生成）。
 
 ## study preset 的 system prompt（设置字段 presetPrompt）
 
@@ -45,6 +46,7 @@
 
 - 只改样式：编辑 `direct.html.hbs` 的 `<style>`，重新点“直接生成笔记”，不调用模型。
 - 只改讲义结构：编辑 `prompt.md`，重新点“用 agent 整理成讲义”。
+- 旧版默认 `prompt.md` 与 `organizePrompt`（引导 `[[turn:N]]` 标记的那版）在读取时会自动跟随新的默认；你自己改过的内容保持不动。
 - 只改讲义版外观：编辑 `note.md.hbs`/`note.html.hbs`，对已有 `source.md` 重新渲染。
 - 改学习模式行为：在设置页编辑“学习模式（Study preset）提示词”（`presetPrompt`）。
 - 恢复默认：删除对应模板文件后再生成一次，插件会重新播种内置模板；不会自动修复你改过的模板。

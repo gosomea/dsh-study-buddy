@@ -162,3 +162,13 @@ StudyTree、笔记版本元数据、模板存工作区 `.study/`（相对路径�
 - **子会话继承主会话模型/权限/推理强度**：fork 不再调用 `permissionPresets.set(...,'read-only')`；模型选型与权限 knob 通过 seed 前缀（`model/selection`、`permission/preset`、`sandbox/mode`、`approval/policy`）继承；需要只读时在节点 composer 的原生权限/模型控件里改。
 - **笔记 UI**：改为顶部主操作（生成笔记 / 用 AI 整理）+ 版本列表 + 右侧原生 `MarkdownText` 预览（取代 `<pre>`）。
 
+
+### D21. 笔记只输出总结正文；不再留死锚点/节点地图（2026-12-18）
+
+- 用户反馈：生成的 md 应是总结，末尾“节点地图”与大量 `追问 node_xxx` 链接没有意义、又点不了。根因在模板/工具与提示词，不在渲染器：`organizePrompt`、`prompt.md` 引导模型输出 `[[turn:N]]`/`[[card:ID]]` 标记与节点清单；`renderAnchors` 把它们渲染成相对链接（笔记里没有对应目标），`NotesView` 的 `MarkdownText` 又没有 `MarkdownDelegateProvider`，于是显示为不可点的文字。
+- 决定：
+  - **提示词只要求总结正文**：`DEFAULT_ORGANIZE_PROMPT` 与内置 `prompt.md` 明确“不要罗列节点清单/节点地图、不要输出节点 ID 或引用标记、不要重复输出标题”；`study_generate_note` 的 description 同步。
+  - **模板兜底**：`renderAnchors` 默认 `strip` 掉 `[[turn:N]]`/`[[card:ID]]`（不再生成死链；老数据不再残留节点 ID）；`renderAgentSource` 去掉与主题重复的开头 H1（`stripRepeatedTitle`）。`label`/`link` 模式保留给有真实目标的调用方。
+  - **语料只含学习内容**：`buildCorpusFor` 跳过没有人类提问的节点（空草稿）与 `kind:'organize'` 的“AI 整理笔记”元对话节点；`study_generate_note({content})` 默认只用 included 节点（`includeAll` 显式开启才扩大）。
+  - **旧默认自动迁移**：`organizePrompt` 与 `prompt.md` 若逐字等于旧默认，读取时跟随新默认；用户改过的保持原样。
+- 取代：“笔记末尾保留引用格式说明/节点地图”与“agent 必须用锚点标注来源”的隐含约定（D7/D18 的输出约定部分）。

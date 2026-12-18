@@ -52,8 +52,9 @@ export function registerStudyNoteTool(ctx: Context, service: StudyService): () =
   disposers.push(ctx.tools.register({
     name: "study_read_tree",
     description:
-      "Read the complete study session tree for the current conversation: the mainline turns plus every side-question node "
-      + "with its own Q&A (including AI-organize nodes). Use this before organizing or summarizing what the user learned.",
+      "Read the study session tree for the current conversation: the mainline turns plus every side-question node "
+      + "with its own Q&A (AI-organize meta nodes and nodes without a question are omitted). "
+      + "Use this before summarizing what the user learned.",
     parameters: { type: "object", properties: {} },
     output,
     execute: async (_args: unknown, exec: ToolRunContext) => {
@@ -175,7 +176,9 @@ export function registerStudyNoteTool(ctx: Context, service: StudyService): () =
     description:
       "Create a note version for the current learning session tree and write note.md/note.html into the workspace. "
       + "Pass content with the Markdown you wrote to save it as the note; omit content to render directly from templates "
-      + "(mode=direct) or ask the default model once (mode=agent).",
+      + "(mode=direct) or ask the default model once (mode=agent). "
+      + "The note content should be a self-contained summary of what was learned: do not add a node inventory/node map, "
+      + "raw node ids, or [[turn:N]]/[[card:ID]] anchor markers.",
     parameters: {
       type: "object",
       properties: {
