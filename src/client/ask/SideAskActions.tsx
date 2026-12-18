@@ -83,7 +83,7 @@ async function appendTurnToActiveNode(
 ): Promise<boolean> {
   const rootSession = rootSessionOf(shared.ctx, currentSessionId)
   const tree = await studyApi.readTree(rootSession)
-  const active = useSyncExternalStore(shared.sideAskTarget.subscribeActive, shared.sideAskTarget.getActiveNode)
+  const active = shared.sideAskTarget.getActiveNode()
   const target = active === undefined ? undefined : tree.nodes[active.nodeId]
   if (target === undefined) { shared.toast.show("右侧没有激活的侧问，先新建一个侧问。"); return false }
   let resolved = anchor
@@ -113,7 +113,7 @@ export function SideAskAction(props: PropsRuntime<"conversation.chat.assistant-a
   const sessionId = String(props.sessionId)
   const anchor = useMessageTurn(props.useChat as never, props.messageId)
   const [open, setOpen] = useState(false)
-  const active = shared.sideAskTarget.getActiveNode()
+  const active = useSyncExternalStore(shared.sideAskTarget.subscribeActive, shared.sideAskTarget.getActiveNode)
 
   // Register this message's durable source so the selection overlay can map a rendered
   // assistant row back to its messageId/seq without a second Chat subscription.
