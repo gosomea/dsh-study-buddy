@@ -155,3 +155,13 @@
 - 根因：`sideAskTarget.getActiveNode()` 是内存变量，只由 ChatView 挂载时 markActive，关闭 Buddy 页签/切到树/笔记/设置时不会清空。
 - 改动：`active` 改为可订阅的 snapshot store（`subscribeActive`）；BuddyPage 用 `useTabInfo().tab.visible` + 当前子视图 + 激活节点统一计算“可见侧问”，仅在可见时 `markActive(nodeId, mainSessionId)`，卸载/不可见即清空；selection-overlay 与 assistant-actions 菜单用 `useSyncExternalStore` 订阅，无可见侧问时不渲染“追加到当前侧问”；选文菜单第二项改名“新建侧边追问”（ChatView/TreeView 空态文案同步）。
 - 3098 实测：未打开 Buddy 时选文菜单为 `["新建侧边追问","引用到主会话"]`；在嵌入侧问里选文时菜单为 `["追加到当前侧问","新建侧边追问","引用到主会话"]`。tsc 0 错误；52 测试通过；build 通过。
+
+
+### Study preset 不再移除标准工具 + 默认提示词改中文（2026-12-18）
+
+- 用户反馈：会话切到 Study preset 时出现“工具已更新 · 新增 7 个，移除 32 个”；默认 Study 提示词是英文。
+- 根因：`agent-preset` 无继承机制，`presets/study.patch.yml` 只声明了 Study 内容插件一行；`DEFAULT_STUDY_PROMPT` 为英文。
+- 改动：`presets/study.patch.yml` 完整复制官方 `standard.patch.yml` 的 25 行（persona、agent-instructions、time-context、bash/pwsh、fs、fs-search、jobs、schedule、skill、goal、plan-mode、compaction、delegation、ask-user、todo、web、cordis、present、document、plugin-manager/market），persona 改为中文，末尾追加 `dsh-study-buddy/preset`；`DEFAULT_STUDY_PROMPT` 改中文并加“先 study_read_tree 再 study_generate_note”；旧英文默认逐字匹配时自动迁移（`LEGACY_STUDY_PROMPT`），用户自定义保留；`package.json` 的 `files` 补上 `presets/study.patch.yml`。
+- 单测：`tests/unit/study-preset.test.ts`（校验标准行与中文 persona）、`tests/unit/settings.test.ts` 与 `tests/unit/preset-prompt.test.ts` 加迁移用例；总计 14 文件 57 测试通过；tsc 0 错误；build 通过。
+- 3098 真实验证（Playwright + Edge）：在“笔记”页点“用 AI 整理”新开 organizer 节点并发送“请只回复：ok”；session 日志 `session-fbf14335…` 的 `request/header` 工具数 32 → 39，**removed = []**，added 恰为 7 个 `study_*` 工具；`system/message` 含中文 persona 与中文 Study 提示词；UI 里“工具已更新”只显示新增、不显示“移除”。
+- 迁移：3098 工作区 `.study/settings.json` 里旧的英文 `presetPrompt` 在读取时返回新中文默认（未改写文件）；用户改过的提示词保持不变。

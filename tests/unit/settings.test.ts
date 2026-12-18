@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach } from "vitest"
 import { readSettings, writeSettings, DEFAULT_SETTINGS } from "../../src/core/settings.ts"
+import { LEGACY_STUDY_PROMPT } from "../../src/core/prompts.ts"
 import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
@@ -13,7 +14,8 @@ describe("settings", () => {
   it("returns defaults when no settings file exists", async () => {
     const s = await readSettings(dir)
     expect(s).toEqual(DEFAULT_SETTINGS)
-    expect(s.presetPrompt).toContain("study companion")
+    expect(s.presetPrompt).toContain("学习伴侣")
+    expect(s.presetPrompt).toContain("study_read_tree")
     expect(s.organizePrompt).toContain("会话树")
     await rm(dir, { recursive: true, force: true })
   })
@@ -36,6 +38,16 @@ describe("settings", () => {
     expect(s.presetPrompt).toBe("legacy")
     expect(Object.keys(s)).not.toContain("defaultIncludeAll")
     expect(Object.keys(s)).not.toContain("readOnlyNodes")
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  it("migrates an untouched English preset prompt to the Chinese default", async () => {
+    await mkdir(join(dir, ".study"), { recursive: true })
+    await writeFile(join(dir, ".study", "settings.json"), JSON.stringify({ presetPrompt: LEGACY_STUDY_PROMPT }), "utf8")
+    const s = await readSettings(dir)
+    expect(s.presetPrompt).toBe(DEFAULT_SETTINGS.presetPrompt)
+    await writeFile(join(dir, ".study", "settings.json"), JSON.stringify({ presetPrompt: "我的自定义提示词" }), "utf8")
+    expect((await readSettings(dir)).presetPrompt).toBe("我的自定义提示词")
     await rm(dir, { recursive: true, force: true })
   })
 })

@@ -42,8 +42,8 @@ DeepSeek Harness 的学习插件：在任意会话里**侧问**出一棵**会话
 
 新建会话时选 **“Study” preset**：
 
-- 模型挂载学习导向的 system prompt。
-- 模型可直接调用 **`study_generate_note` 工具**，在主对话里生成笔记/HTML（读取整棵树的每个节点）。
+- 保留官方 `standard` preset 的全部工具（bash、文件读写搜索、web、子代理、计划模式、压缩等），在其上**新增** 7 个 Study 工具：`study_read_tree`、`study_generate_note`、`study_read_settings`、`study_update_settings`、`study_read_template`、`study_update_template`、`study_reset_template`。
+- 中文学习导向的 system prompt（可在设置里改）；模型可读取整棵树并生成笔记/HTML。
 - preset 的 prompt 与笔记模板都在 Study Buddy 功能页的“设置”子视图里改。
 
 普通会话则用 Study Buddy 功能页的“笔记”子视图生成。

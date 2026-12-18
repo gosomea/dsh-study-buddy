@@ -8,7 +8,7 @@ export const DEFAULT_TEMPLATE_DIR = ".study/templates"
 /** Default note output directory relative to the workspace root. */
 export const DEFAULT_NOTES_DIR = ".study/notes"
 
-import { DEFAULT_STUDY_PROMPT, DEFAULT_ORGANIZE_PROMPT, LEGACY_ORGANIZE_PROMPT } from "./prompts.ts"
+import { DEFAULT_STUDY_PROMPT, DEFAULT_ORGANIZE_PROMPT, LEGACY_ORGANIZE_PROMPT, LEGACY_STUDY_PROMPT } from "./prompts.ts"
 
 export { DEFAULT_STUDY_PROMPT, DEFAULT_ORGANIZE_PROMPT }
 /** Built-in defaults filled for missing settings fields. */
@@ -33,6 +33,8 @@ export async function readSettings(root: string): Promise<StudySettings> {
     // The organize prompt changed to a summary-only default. An untouched legacy copy
     // (byte-for-byte the old default) follows the new default; a user-edited prompt stays.
     if (rest.organizePrompt === LEGACY_ORGANIZE_PROMPT) delete rest.organizePrompt
+    // The Study preset default changed from English to Chinese; an untouched legacy copy follows.
+    if (rest.presetPrompt === LEGACY_STUDY_PROMPT) delete rest.presetPrompt
     return { ...DEFAULT_SETTINGS, ...rest }
   } catch {
     return { ...DEFAULT_SETTINGS }

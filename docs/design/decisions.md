@@ -172,3 +172,14 @@ StudyTree、笔记版本元数据、模板存工作区 `.study/`（相对路径�
   - **语料只含学习内容**：`buildCorpusFor` 跳过没有人类提问的节点（空草稿）与 `kind:'organize'` 的“AI 整理笔记”元对话节点；`study_generate_note({content})` 默认只用 included 节点（`includeAll` 显式开启才扩大）。
   - **旧默认自动迁移**：`organizePrompt` 与 `prompt.md` 若逐字等于旧默认，读取时跟随新默认；用户改过的保持原样。
 - 取代：“笔记末尾保留引用格式说明/节点地图”与“agent 必须用锚点标注来源”的隐含约定（D7/D18 的输出约定部分）。
+
+
+### D22. Study preset 保留标准工具并按新增方式加入 Study 工具；默认提示词改中文（2026-12-18）
+
+- 用户反馈：会话切到 Study preset 时出现“工具已更新 · 新增 7 个，移除 32 个”，所有标准工具被移除；且默认 preset 提示词是英文。
+- 根因：DSH 的 `agent-preset` 没有继承机制，`presets/study.patch.yml` 只声明了 `dsh-study-buddy/preset` 一行，因此该 preset 只挂载 Study 的 7 个工具；`DEFAULT_STUDY_PROMPT` 仍是英文。
+- 决定：
+  - **presets/study.patch.yml 完整复制官方 `standard.patch.yml` 的插件行**（persona、agent-instructions、time-context、tool-bash/pwsh、tool-fs、tool-fs-search、tool-jobs、tool-schedule、skill-filesystem、tool-skill、command-goal、tool-goal、planning/plan-mode、compaction、delegation、tool-ask-user、tool-todo、tool-web、tool-cordis、present、tool-document、tool-plugin-manager、tool-plugin-market），再追加 `study-buddy-preset-content`（`dsh-study-buddy/preset`）。persona 改为中文学习助手；preset 名称/描述中文；`order: 40` 保持。
+  - 该文件是官方 standard 的拷贝，升级 DSH 时需按 `packages/bundle/web-app/presets/standard.patch.yml` 同步（README 说明）。
+  - **默认 Study 提示词改简体中文**：`DEFAULT_STUDY_PROMPT` 改为中文学习伴侣说明，并明确“先 `study_read_tree` 读整树，再 `study_generate_note` 生成笔记”。旧英文默认逐字匹配时自动迁移到新默认（`LEGACY_STUDY_PROMPT`）；用户改过的提示词保留。
+- 测试：`tests/unit/settings.test.ts`、`tests/unit/preset-prompt.test.ts` 更新 + 迁移用例；新增 `tests/unit/study-preset.test.ts` 校验 Study preset 含全部标准行与中文 persona。

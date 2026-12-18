@@ -6,7 +6,7 @@ import type {} from "@deepseek-ai/dsh-system-prompt"
 import type {} from "@deepseek-ai/dsh-tools"
 import { registerStudyNoteTool } from "./tool.ts"
 import type { StudyService } from "./service.ts"
-import { DEFAULT_STUDY_PROMPT, DEFAULT_ORGANIZE_PROMPT } from "../core/settings.ts"
+import { DEFAULT_STUDY_PROMPT, DEFAULT_ORGANIZE_PROMPT, LEGACY_STUDY_PROMPT } from "../core/prompts.ts"
 
 /** Preset id offered when creating a study session. */
 export const STUDY_PRESET_ID = "study"
@@ -58,7 +58,7 @@ export function readPresetPrompt(cwd: string | undefined): string {
   try {
     const raw = readFileSync(join(cwd, ".study", "settings.json"), "utf8")
     const parsed = JSON.parse(raw) as { presetPrompt?: string }
-    if (typeof parsed.presetPrompt === "string" && parsed.presetPrompt.trim() !== "") return parsed.presetPrompt
+    if (typeof parsed.presetPrompt === "string" && parsed.presetPrompt.trim() !== "" && parsed.presetPrompt !== LEGACY_STUDY_PROMPT) return parsed.presetPrompt
   } catch { /* fall back to the default prompt */ }
   return DEFAULT_STUDY_PROMPT
 }

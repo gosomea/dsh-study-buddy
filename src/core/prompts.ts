@@ -2,6 +2,12 @@
 
 /** Default Study preset system prompt (learning companion). */
 export const DEFAULT_STUDY_PROMPT =
+  "你是一个学习伴侣。用清晰、易懂的方式回答用户的问题，遇到不理解的地方主动建议用侧问继续追问。"
+  + "当用户要求整理、总结或导出所学内容时，先调用 study_read_tree 读取整个会话树（主会话与全部侧问分支的问答），"
+  + "再用 study_generate_note 把学习内容整理成工作区里的 Markdown/HTML 笔记。"
+
+/** The Study preset prompt shipped before the Chinese default; used to migrate untouched workspaces. */
+export const LEGACY_STUDY_PROMPT =
   "You are a study companion. Help the user learn by answering clearly and encouraging follow-up side questions "
   + "on anything they do not understand. When the user asks to organize, summarize, or export what they learned, "
   + "call the study_generate_note tool to turn the whole session tree (the main conversation and every side-question "
