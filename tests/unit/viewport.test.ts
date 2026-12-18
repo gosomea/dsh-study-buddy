@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { MAX_SCALE, MIN_SCALE, centerViewport, clampScale, fitViewport, panViewport, wheelDelta, zoomViewport } from "../../src/client/tree/viewport.ts"
+import { FIT_MARGIN, MAX_SCALE, MIN_SCALE, centerViewport, clampScale, fitViewport, panViewport, revealViewport, wheelDelta, zoomViewport } from "../../src/client/tree/viewport.ts"
 
 describe("clampScale", () => {
   it("keeps the readable minimum and the 200% maximum", () => {
@@ -53,5 +53,21 @@ describe("centerViewport", () => {
     const after = centerViewport({ x: 0, y: 0, scale: 2 }, { x: 100, y: 50, width: 40, height: 20 }, { width: 600, height: 700 })
     expect(after.x).toBe(60)
     expect(after.y).toBe(230)
+  })
+})
+describe("revealViewport", () => {
+  it("pans minimally to bring an off-screen rect back inside the margin", () => {
+    const view = { width: 600, height: 700 }
+    const rect = { x: 1000, y: 100, width: 100, height: 50 }
+    const after = revealViewport({ x: 0, y: 0, scale: 1 }, rect, view)
+    expect(after.x).toBe(view.width - FIT_MARGIN - (rect.x + rect.width))
+    expect(after.y).toBe(0)
+  })
+  it("keeps a rect that is already visible unchanged and handles oversized rects from the top-left", () => {
+    const view = { width: 600, height: 700 }
+    expect(revealViewport({ x: 0, y: 0, scale: 1 }, { x: 100, y: 100, width: 100, height: 50 }, view)).toEqual({ x: 0, y: 0, scale: 1 })
+    const huge = revealViewport({ x: 0, y: 0, scale: 1 }, { x: 50, y: 80, width: 2000, height: 2000 }, view)
+    expect(huge.x).toBe(FIT_MARGIN - 50)
+    expect(huge.y).toBe(FIT_MARGIN - 80)
   })
 })

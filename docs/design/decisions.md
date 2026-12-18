@@ -212,3 +212,13 @@ StudyTree、笔记版本元数据、模板存工作区 `.study/`（相对路径�
 - **完整 Markdown → HTML**：新增 `src/core/markdown.ts`（`marked@16.4.2`，GFM 表格/任务列表），支持标题、粗斜体、行内代码、代码块、列表、表格、引用、链接、图片与分隔线；原始 HTML 一律转义（不执行），`javascript:`/`data:`/`vbscript:` 等不安全 URL 只保留文字。直接笔记（主线回答与所有追问回答）与 agent 笔记源都经该渲染器生成 HTML；`direct.html.hbs` 与 `note.html.hbs` 内置样式补齐表格/代码块/引用/嵌套追问/打印与深色模式。
 - **模板迁移**：`direct.md.hbs`、`direct.html.hbs`、`note.html.hbs` 的旧内置内容逐字匹配时自动替换为新内置；用户改过的模板保持原样。
 - 测试：回合提取/分组布局与连线锚定、层级语料、截断策略、Markdown 渲染（含转义与坏链接）、模板迁移、提示词迁移；3098 真实断言记录在 `docs/VERIFICATION.md`。
+
+### D25. 会话树默认折叠，展开才按回合展开（2026-12-18）
+
+用户确认按推荐落地“回合行是否默认展开”的待定项，并复核前次讨论的其余问题（已在 D24 完成）。
+
+- **默认折叠**：进入会话树时只显示根卡片；任意有子节点的卡片默认折叠（不显示其回合行与子节点）。展开某节点后，才按 D24 规则显示其有子节点的回合行（`第 N 轮`）与不同回合分组下的子节点；无子节点的回合仍不显示。
+- **展开状态**：本地 UI 状态由 `collapsed: string[]` 改为 `expanded: string[]`（存 `study-buddy.ui.<mainSessionId>`）；旧键里的 `collapsed` 被忽略，按新默认（全部折叠）处理。只展开有子节点的卡片；叶子节点不参与折叠。
+- **路径自动展开**：切换到会话树且已有当前节点（`activeNodeId`）时，自动展开从根到该节点父级的祖先路径（每次进入树或切换焦点各一次），保证“树 → 点节点 → 侧问对话 → 回树”后当前节点仍可见；手动折叠可在之后覆盖。
+- 前次讨论的其余问题复核：语料 `parentNodeId/parentTitle` 树层级、HTML 完整 Markdown 渲染、直接模板嵌套归属（递归 `children` + “其他追问”）、`study_read_tree` 512 KB 上限与 `truncated`/`warnings`、默认提示词先 `study_read_tree` 全树读取，均已在 D24 落地并有单测/3098 验证，本次一并回归测试。
+- 测试：新增 `tests/unit/collapse.test.ts`（默认全折叠、揭示祖先路径、单节点切换）；3098 真实验证见 `docs/VERIFICATION.md`。

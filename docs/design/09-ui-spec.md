@@ -70,6 +70,7 @@
 | `TreeCanvas` | `client/tree/TreeCanvas.tsx` | 布局 + SVG 连线 + 节点卡片 |
 | `NodeCard` | `client/tree/NodeCard.tsx` | 节点卡片：标题/摘要/状态/时间/笔记标记/操作菜单 |
 | `layout.ts` | `client/tree/layout.ts` | 纯函数：列深/纵向堆叠/折叠/父居中；D24 回合行（有子节点的 anchor.turn 分组）与两段连线 |
+| `collapse.ts` | `client/tree/collapse.ts` | 纯函数：默认折叠集合、祖先路径揭示、展开切换（D25） |
 | `NotesView` | `client/buddy/NotesView.tsx` | 笔记版本/生成/导出（预览走原生文件预览） |
 | `SettingsView` | `client/buddy/SettingsView.tsx` | 设置子视图（preset prompt/模板/范围/只读/目录） |
 
@@ -119,7 +120,7 @@ interface StudyTreeView { tree: StudyTree; nodes: Record<string, StudyNodeView> 
 ### 4.3 客户端本地（localStorage，key 前缀 `study-buddy.ui.<mainSessionId>`）
 
 ```ts
-{ activeView: 'chat'|'tree'|'notes'|'settings'; activeNodeId?: string; collapsed: string[] }
+{ activeView: 'chat'|'tree'|'notes'|'settings'; activeNodeId?: string; expanded: string[] }（D25：默认折叠，存已展开节点；旧 `collapsed` 忽略）
 树视口另存 `study-buddy.tree.<mainSessionId>`：`{ viewport:{x,y,scale}, offsets }`（D23/D20）。节点标题（D23）：手动/整理标题 > 自身 `session/title`（忽略继承前缀与旧合成标题）> 自身首问摘要 > 兜底。
 ```
 

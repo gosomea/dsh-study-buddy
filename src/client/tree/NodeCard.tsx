@@ -69,7 +69,6 @@ export function NodeCard({ placed, view, active, root, organize, collapsed, hasC
       onPointerDown={onDragStart}
       role={root ? undefined : "button"}
       tabIndex={root ? undefined : 0}
-      aria-disabled={root ? true : undefined}
       onKeyDown={e => { if (!root && (e.key === "Enter" || e.key === " ") && (e.target as HTMLElement).closest("button") === null) { e.preventDefault(); onOpen() } }}
     >
       <div className="sb-nodecard-head">

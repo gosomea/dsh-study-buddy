@@ -4,8 +4,9 @@ import type { SessionId } from "@deepseek-ai/dsh-session/types"
 import type { StudyNode, StudyTreeView } from "../../contract/types.ts"
 import type { BuddyShared } from "./BuddyPage.tsx"
 import { layoutTree, edgePath, type NodeOffset } from "../tree/layout.ts"
+import { collapsedIds, parentIdsOf } from "../tree/collapse.ts"
 import { TURN_ROW_HEIGHT, TURN_ROW_WIDTH } from "../tree/layout.ts"
-import { centerViewport, clampScale, fitViewport, panViewport, wheelDelta, zoomViewport, type Viewport } from "../tree/viewport.ts"
+import { centerViewport, clampScale, fitViewport, panViewport, revealViewport, wheelDelta, zoomViewport, type Viewport } from "../tree/viewport.ts"
 import { NodeCard } from "../tree/NodeCard.tsx"
 import { IconExpand, IconPlus, IconRefresh } from "../icons.tsx"
 import { studyApi } from "../api.ts"
@@ -43,16 +44,15 @@ type DragState =
   | { kind: "pan"; startX: number; startY: number; originX: number; originY: number; moved: boolean }
   | { kind: "node"; id: string; startX: number; startY: number; originX: number; originY: number; moved: boolean }
 
-export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, collapsed, onToggleCollapsed }: {
+export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, expanded, onToggleExpanded }: {
   tree: StudyTreeView
   sessionId: SessionId
   shared: BuddyShared
   activeNodeId?: string | undefined
   openNode: (id: string) => void
-  collapsed: ReadonlySet<string>
-  onToggleCollapsed: (id: string, collapsed: boolean) => void
-  onExpandAll?: () => void
-  onCollapseAll?: () => void
+  /** Nodes whose children are shown; everything else stays collapsed (D25). */
+  expanded: ReadonlySet<string>
+  onToggleExpanded: (id: string, expanded: boolean) => void
 }) {
   const scroller = useRef<HTMLDivElement | null>(null)
   const initial = useMemo(() => readTreeUi(sessionId), [sessionId])
@@ -61,6 +61,7 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
   const [draggingId, setDraggingId] = useState<string | undefined>()
   const dragRef = useRef<DragState | undefined>(undefined)
   const suppressClick = useRef(false)
+  const revealRef = useRef<string | undefined>(undefined)
   const fittedFor = useRef<string | null>(initial.viewport === undefined ? null : sessionId)
   const viewportRef = useRef(viewport)
   viewportRef.current = viewport
@@ -82,9 +83,49 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
     }
     return turns
   }, [tree])
+  const parentIds = useMemo(() => parentIdsOf(shownTree), [shownTree])
+  const collapsed = useMemo(() => collapsedIds(shownTree, expanded), [shownTree, expanded])
   const layout = useMemo(() => layoutTree(shownTree, collapsed, offsets, ownTurns), [shownTree, collapsed, offsets, ownTurns])
   const active = activeNodeId ?? tree.tree.rootNodeId
   const activePlaced = useMemo(() => layout.nodes.find(n => n.node.id === active), [layout, active])
+  // When the tree opens with a focused node (e.g. after visiting its chat), bring it back into view once.
+  const shownActiveFor = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (activePlaced === undefined) return
+    const key = `${sessionId}:${activePlaced.node.id}`
+    if (shownActiveFor.current === key) return
+    const el = scroller.current
+    if (el === null) return
+    shownActiveFor.current = key
+    setViewport(prev => revealViewport(prev, { x: activePlaced.x, y: activePlaced.y, width: activePlaced.width, height: activePlaced.height }, { width: el.clientWidth, height: el.clientHeight }))
+  }, [sessionId, activePlaced])
+  // After expanding a node, pan minimally so its newly visible subtree fits in the viewport.
+  useEffect(() => {
+    const id = revealRef.current
+    if (id === undefined) return
+    revealRef.current = undefined
+    const el = scroller.current
+    if (el === null) return
+    const inside = (nodeId: string): boolean => {
+      let cursor: string | undefined = nodeId
+      while (cursor !== undefined) {
+        if (cursor === id) return true
+        cursor = shownTree.nodes.find(n => n.id === cursor)?.parentNodeId
+      }
+      return false
+    }
+    const rects: { x: number; y: number; width: number; height: number }[] = [
+      ...layout.nodes.filter(n => inside(n.node.id)).map(n => ({ x: n.x, y: n.y, width: n.width, height: n.height })),
+      ...layout.rows.filter(row => inside(row.nodeId)).map(row => ({ x: row.x, y: row.y, width: row.width, height: row.height })),
+    ]
+    if (rects.length === 0) return
+    const minX = Math.min(...rects.map(r => r.x))
+    const minY = Math.min(...rects.map(r => r.y))
+    const maxX = Math.max(...rects.map(r => r.x + r.width))
+    const maxY = Math.max(...rects.map(r => r.y + r.height))
+    const box = { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
+    setViewport(prev => revealViewport(prev, box, { width: el.clientWidth, height: el.clientHeight }))
+  }, [layout, shownTree, expanded])
 
   const fitToView = useCallback((): void => {
     const el = scroller.current
@@ -287,7 +328,7 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
             const organize = (view?.kind ?? placed.node.kind) === "organize" || view?.displayTitle === "AI 整理笔记"
             return <NodeCard key={placed.node.id} placed={placed} view={view} active={placed.node.id === active}
               root={isRoot} organize={organize}
-              collapsed={collapsed.has(placed.node.id)} hasChildren={shownTree.nodes.some(n => n.parentNodeId === placed.node.id)}
+              collapsed={!expanded.has(placed.node.id)} hasChildren={parentIds.has(placed.node.id)}
               dragging={draggingId === placed.node.id}
               actions={isRoot ? undefined : {
                 onRename: () => { void onRenameNode(placed.node.id, view?.displayTitle ?? "") },
@@ -295,7 +336,7 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
                 onDelete: () => { void onDeleteNode(placed.node.id) },
               }}
               onOpen={() => onNodeClick(placed.node.id)}
-              onToggle={() => onToggleCollapsed(placed.node.id, !collapsed.has(placed.node.id))}
+              onToggle={() => { const next = !expanded.has(placed.node.id); if (next) revealRef.current = placed.node.id; onToggleExpanded(placed.node.id, next) }}
               onDragStart={startNodeDrag(placed.node.id)} />
           })}
         </div>

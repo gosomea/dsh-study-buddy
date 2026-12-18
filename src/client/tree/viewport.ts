@@ -53,6 +53,24 @@ export function zoomViewport(prev: Viewport, delta: number, point: { x: number; 
   return { scale, x: cx - (cx - prev.x) * ratio, y: cy - (cy - prev.y) * ratio }
 }
 
+/** Pan minimally so a content rectangle is visible without changing zoom (oversized rectangles align their top-left). */
+export function revealViewport(prev: Viewport, rect: { x: number; y: number; width: number; height: number }, view: { width: number; height: number }, margin: number = FIT_MARGIN): Viewport {
+  const x0 = prev.x + rect.x * prev.scale
+  const y0 = prev.y + rect.y * prev.scale
+  const x1 = x0 + rect.width * prev.scale
+  const y1 = y0 + rect.height * prev.scale
+  let dx = 0
+  let dy = 0
+  if (x1 - x0 >= view.width - margin * 2) dx = margin - x0
+  else if (x0 < margin) dx = margin - x0
+  else if (x1 > view.width - margin) dx = view.width - margin - x1
+  if (y1 - y0 >= view.height - margin * 2) dy = margin - y0
+  else if (y0 < margin) dy = margin - y0
+  else if (y1 > view.height - margin) dy = view.height - margin - y1
+  if (dx === 0 && dy === 0) return prev
+  return { ...prev, x: prev.x + dx, y: prev.y + dy }
+}
+
 /** Center one content rectangle in the viewport without changing zoom. */
 export function centerViewport(prev: Viewport, rect: { x: number; y: number; width: number; height: number }, view: { width: number; height: number }): Viewport {
   return {

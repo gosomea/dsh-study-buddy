@@ -1,10 +1,11 @@
 /** BuddyPage: the right-sidebar Study Buddy workbench with four sub-views. */
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { Context } from "@deepseek-ai/cordis"
 import type { PropsRuntime, PropsRenderSlots } from "@deepseek-ai/dsh-client-ui-slots/client"
 import type { SessionId } from "@deepseek-ai/dsh-session/types"
 import type { StudyTreeView } from "../../contract/types.ts"
 import { studyApi } from "../api.ts"
+import { revealInTree, toggleExpanded } from "../tree/collapse.ts"
 import { BUDDY_CSS } from "../styles.ts"
 import { SegmentedTabs } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import { ChatView } from "./ChatView.tsx"
@@ -57,15 +58,24 @@ const TABS = VIEWS.map(view => ({ value: view.id, label: VIEW_LABELS[view.id], i
 interface UiState {
   activeView: BuddyViewId
   activeNodeId?: string
-  collapsed: string[]
+  /** Nodes whose children are shown; absent/empty means the tree starts collapsed (D25). */
+  expanded: string[]
 }
 
 function readUi(mainSessionId: string): UiState {
   try {
     const raw = localStorage.getItem(`study-buddy.ui.${mainSessionId}`)
-    if (raw !== null) { const parsed = JSON.parse(raw) as UiState; return { ...parsed, activeView: parsed.activeView ?? "tree" } }
+    if (raw !== null) {
+      const parsed = JSON.parse(raw) as Partial<UiState> & { collapsed?: string[] }
+      // D25: the tree starts collapsed; a legacy per-session collapsed list is ignored.
+      return {
+        activeView: parsed.activeView ?? "tree",
+        ...(parsed.activeNodeId === undefined ? {} : { activeNodeId: parsed.activeNodeId }),
+        expanded: Array.isArray(parsed.expanded) ? parsed.expanded : [],
+      }
+    }
   } catch { /* ignore corrupt ui state */ }
-  return { activeView: "tree", collapsed: [] }
+  return { activeView: "tree", expanded: [] }
 }
 
 export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsRenderSlots<"study-buddy.conversation"> & { shared: BuddyShared }) {
@@ -171,6 +181,27 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
 
   const activeNodeId: string | undefined = ui.activeNodeId ?? tree?.tree.rootNodeId
 
+  // Entering the tree with a focused node reveals that node's ancestor path once (D25 default is collapsed).
+  // Re-entering the tree or focusing another node reveals again; manual collapses are otherwise kept.
+  const treeRef = useRef(tree)
+  treeRef.current = tree
+  const revealedFor = useRef<string | undefined>(undefined)
+  const hasTree = tree !== undefined
+  useEffect(() => {
+    if (ui.activeView !== "tree") { revealedFor.current = undefined; return }
+    const currentTree = treeRef.current
+    if (currentTree === undefined || ui.activeNodeId === undefined) return
+    const key = `${sessionId}:${ui.activeNodeId}`
+    if (revealedFor.current === key) return
+    revealedFor.current = key
+    const target = ui.activeNodeId
+    setUi(prev => {
+      const current = new Set(prev.expanded)
+      const revealed = revealInTree(currentTree.tree, current, target)
+      return revealed.size === current.size ? prev : { ...prev, expanded: [...revealed] }
+    })
+  }, [ui.activeView, ui.activeNodeId, sessionId, hasTree])
+
   const content = useMemo(() => {
     if (loading && tree === undefined) return <div className="sb-center">加载中…</div>
     if (error !== undefined) return <div className="sb-center" role="alert">出错了:{error}</div>
@@ -178,8 +209,8 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
     const common = { tree, sessionId: sessionId as SessionId, shared, openNode, activeNodeId, SessionProvider, renderSlot }
     if (ui.activeView === "chat") return <ChatView {...common} />
     if (ui.activeView === "tree") {
-      return <TreeView {...common} collapsed={new Set(ui.collapsed)} onToggleCollapsed={(id, next) => {
-        patchUi({ collapsed: next ? [...ui.collapsed, id] : ui.collapsed.filter(x => x !== id) })
+      return <TreeView {...common} expanded={new Set(ui.expanded)} onToggleExpanded={(id, next) => {
+        patchUi({ expanded: [...toggleExpanded(new Set(ui.expanded), id, next)] })
       }} />
     }
     if (ui.activeView === "notes") return <NotesView sessionId={sessionId} shared={shared} />

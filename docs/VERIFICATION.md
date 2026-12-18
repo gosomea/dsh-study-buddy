@@ -188,3 +188,16 @@
 - 笔记 HTML（3098 生成版本）：在 Edge 打开 `note.html`，18 个 `<table>`（`border-collapse: collapse`）、6 个 `<pre>`、342 个 `<strong>`、58 个 `<ul>`、9 个 `<ol>`、8 个 `.card`（其中 3 个嵌套 `.card .card`：标题“为什么叫 npu / 怎么调度？ / 一句话辨析NPU与GPU”）、0 个 `<script>`；`javascript:` 链接未出现在 `href`；单文件内联样式含深色模式与打印规则。
 - 笔记 UI：在“笔记”子视图点“生成笔记”成功（无 `.sb-error`/`.sb-warning`，预览含第 1 轮与追问）；设置页的 organizePrompt 返回新默认且含 `study_read_tree`，旧 `prompt.md`/模板逐字迁移由单测覆盖。
 - 已知：3098 工作区里旧测试节点仍在；为让新模板重新播种，删除了 3098 的 3 个旧模板文件（未动用户日常 `~/.dsh`）。
+
+### 会话树默认折叠 + 回合展开（D25，2026-12-18）
+
+- 本地检查：`pnpm check` 0 错误；`pnpm test` 22 文件 114 测试通过（新增 `tests/unit/collapse.test.ts` 3 项、`viewport` 增加 `revealViewport` 2 项）；`pnpm build` 通过。
+- 3098 实测（Playwright + Edge，1440×900；先清掉该会话的 `study-buddy.ui.*` 与 `study-buddy.tree.*` 本地状态）：
+  - 首次进入会话树：可见卡片 1（根），回合行 0，根卡片折叠徽标 `22`，localStorage `expanded: []`；默认全部折叠。
+  - 点根卡片“展开子节点”：可见卡片 9、回合行 4（`第 1/2/3/4 轮`），子卡片带折叠徽标；`expanded: ["node_root"]`；再点折叠恢复 1 卡 0 行。
+  - 展开根后再展开一个有子节点的子卡片：卡片 10、回合行 5（新增 `第 5 轮`），`expanded` 含根与该子节点；折叠节点时其回合行与子节点一起隐藏。
+  - 点一个子卡片进入侧问对话再切回会话树：自动回到该节点祖先路径（根展开，9 卡 4 回合行，`expanded: ["node_root"]`）。
+  - 深级节点：把 `activeNodeId` 设为四级节点并保留旧 `collapsed: ["node_root"]` 键，进入树后 `expanded` 为 4 个祖先（根→`node_5ed92967`→`node_8062d10a`→`node_7c3b9997`）、12 张卡片、7 个回合行、当前节点高亮可见；旧 `collapsed` 键被忽略。
+  - 展开后自动最小平移：根展开后视口 `translate(195.5px, 311px)` → `translate(127px, 0px)`，9 张卡片中 7 张完整落入视口（其余 2 张超出，可继续滚轮/拖动）。全程无 console/pageerror。
+- 修复：根卡片此前带 `aria-disabled="true"` 导致其中的“展开/折叠”子按钮在自动化与辅助技术下被视为禁用；移除根卡片的 `aria-disabled`（根仍无 role/tabindex/onClick，不可点）。
+- 前次讨论 5 项回归：D24 已实现并有单测/3098 验证（语料 `parentNodeId/parentTitle`、HTML 完整 Markdown、直接模板嵌套归属、512 KB 截断与 warnings、提示词先 `study_read_tree`）；本次 `pnpm test` 再跑全部通过。
