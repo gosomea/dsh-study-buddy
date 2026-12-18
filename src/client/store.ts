@@ -73,23 +73,31 @@ export interface SideAskTargetStore {
   /** Focus an existing node without creating a new one. */
   focusNode(nodeId: string): void
   /** Read the node currently focused in the Buddy chat view (undefined when none). */
-  getActiveNode(): { nodeId: string } | undefined
-  /** Record which node the chat view is showing. */
-  markActive(nodeId: string | undefined): void
+  getActiveNode(): { nodeId: string; mainSessionId?: string } | undefined
+  /** Observe the active node (it changes without the target store changing). */
+  subscribeActive(listener: () => void): () => void
+  /** Record which node the Buddy chat view is showing (only while the tab is actually visible). */
+  markActive(nodeId: string | undefined, mainSessionId?: string): void
   clear(): void
 }
 
 /** Create the pending side-ask target store. */
 export function createSideAskTargetStore(): SideAskTargetStore {
   const store = createSnapshotStore<{ nodeId: string; reference?: import("../core/references.ts").StudyReference } | undefined>(undefined)
-  let active: { nodeId: string } | undefined
+  const activeStore = createSnapshotStore<{ nodeId: string; mainSessionId?: string } | undefined>(undefined)
   return {
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
     set: (nodeId, reference) => { store.set({ nodeId, ...(reference === undefined ? {} : { reference }) }) },
     focusNode: (nodeId) => { store.set({ nodeId }) },
-    getActiveNode: () => active,
-    markActive: (nodeId) => { active = nodeId === undefined ? undefined : { nodeId } },
+    getActiveNode: activeStore.getSnapshot,
+    subscribeActive: activeStore.subscribe,
+    markActive: (nodeId, mainSessionId) => {
+      const next = nodeId === undefined ? undefined : { nodeId, ...(mainSessionId === undefined ? {} : { mainSessionId }) }
+      const current = activeStore.getSnapshot()
+      if (current?.nodeId === next?.nodeId && current?.mainSessionId === next?.mainSessionId) return
+      activeStore.set(next)
+    },
     clear: () => { store.set(undefined) },
   }
 }

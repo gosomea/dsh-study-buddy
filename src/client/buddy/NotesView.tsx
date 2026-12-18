@@ -50,7 +50,6 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
     try {
       const { node } = await studyApi.organizeNode(sessionId)
       shared.sideAskTarget.set(node.id, undefined)
-      shared.sideAskTarget.markActive(node.id)
       shared.revision.bump()
       shared.requestDraftPrompt.set({ nodeId: node.id, prompt: (await studyApi.readSettings(sessionId)).settings.organizePrompt ?? "" })
       shared.ctx.sidebarRight.openTabIn(sessionId as never, "study-buddy")

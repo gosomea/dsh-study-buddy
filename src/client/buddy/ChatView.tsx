@@ -33,19 +33,13 @@ export function ChatView({ tree, sessionId, shared, activeNodeId, openNode, Sess
     return (
       <div className="sb-center">
         <div>还没有选中的侧问节点。</div>
-        <div>在主会话的回答旁点“侧问”，或选中一句话“详细追问”。</div>
+        <div>在主会话的回答旁点“侧问”，或选中一句话“新建侧边追问”。</div>
       </div>
     )
   }
   const session = findNode(tree.tree, id)
   const status = node.status
   const parentSession = tree.tree.nodes.find(n => n.id === node.parentNodeId)?.sessionId ?? sessionId
-  // Mark the node shown in the chat view as the "active side question" so the
-  // main-conversation selection menu can offer "追加到当前侧问".
-  useEffect(() => {
-    if (id !== undefined) shared.sideAskTarget.markActive(id)
-  }, [shared, id])
-
   // A reference appended from the main conversation lands in this node's composer.
   useEffect(() => {
     const apply = (): void => {

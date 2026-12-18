@@ -1,5 +1,5 @@
 /** Side-ask entry actions on native Chat: the per-turn assistant action menu. */
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import type { PropsRuntime } from "@deepseek-ai/dsh-client-ui-slots/client"
 import type { ISessions } from "@deepseek-ai/dsh-api-session-controller/client"
 import type { SessionId } from "@deepseek-ai/dsh-session/types"
@@ -83,7 +83,7 @@ async function appendTurnToActiveNode(
 ): Promise<boolean> {
   const rootSession = rootSessionOf(shared.ctx, currentSessionId)
   const tree = await studyApi.readTree(rootSession)
-  const active = shared.sideAskTarget.getActiveNode()
+  const active = useSyncExternalStore(shared.sideAskTarget.subscribeActive, shared.sideAskTarget.getActiveNode)
   const target = active === undefined ? undefined : tree.nodes[active.nodeId]
   if (target === undefined) { shared.toast.show("右侧没有激活的侧问，先新建一个侧问。"); return false }
   let resolved = anchor

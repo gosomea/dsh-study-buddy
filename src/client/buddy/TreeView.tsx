@@ -193,7 +193,7 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
     return (
       <div className="sb-center">
         <div>还没有侧问。</div>
-        <div>在主会话回答旁点“侧问”，或选中一句话“详细追问”。</div>
+        <div>在主会话回答旁点“侧问”，或选中一句话“新建侧边追问”。</div>
         <Button size="sm" variant="ghost" icon={<IconPlus size={14} />} onClick={() => { void onSideAskRoot() }}>侧问</Button>
       </div>
     )

@@ -148,3 +148,10 @@
 - 改动：prompt.md / organizePrompt 改为只输出总结（无节点地图/节点 ID/锚点标记）；renderAnchors 默认 strip；renderAgentSource 去重复标题；corpus 跳过空节点与 organize 元节点；旧默认逐字匹配时自动换成新默认（用户改过的保留）。
 - 单测：新增 tests/unit/note-anchors.test.ts、tests/unit/note-corpus.test.ts（共 52 测试通过）；tsc 0 错误；build 通过。
 - 3098 实测：设置 API 返回的 organizePrompt 已是“只输出总结正文”，不含 [[turn:N]]；生成直接笔记后正文不含 [[turn|card]]、node_xxx、节点地图（cards=2，空草稿和 organize 节点都被排除）；prompt.md 读取时自动迁移为新版。
+
+### 选文菜单按可见侧问显示 + 改名（2026-12-18）
+
+- 用户反馈：右侧没有侧问时选文菜单仍显示“追加到当前侧问”，点了只 toast 报错“右侧没有激活的侧问”；“详细追问”改名“新建侧边追问”。
+- 根因：`sideAskTarget.getActiveNode()` 是内存变量，只由 ChatView 挂载时 markActive，关闭 Buddy 页签/切到树/笔记/设置时不会清空。
+- 改动：`active` 改为可订阅的 snapshot store（`subscribeActive`）；BuddyPage 用 `useTabInfo().tab.visible` + 当前子视图 + 激活节点统一计算“可见侧问”，仅在可见时 `markActive(nodeId, mainSessionId)`，卸载/不可见即清空；selection-overlay 与 assistant-actions 菜单用 `useSyncExternalStore` 订阅，无可见侧问时不渲染“追加到当前侧问”；选文菜单第二项改名“新建侧边追问”（ChatView/TreeView 空态文案同步）。
+- 3098 实测：未打开 Buddy 时选文菜单为 `["新建侧边追问","引用到主会话"]`；在嵌入侧问里选文时菜单为 `["追加到当前侧问","新建侧边追问","引用到主会话"]`。tsc 0 错误；52 测试通过；build 通过。

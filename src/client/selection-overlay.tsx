@@ -1,5 +1,5 @@
 /** SelectionOverlay: self-managed selection menu in shell.overlay, styled like the native message-quotes pill. */
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Button, MenuSurface } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import type { PropsRuntime } from "@deepseek-ai/dsh-client-ui-slots/client"
 import type { BuddyShared } from "./buddy/BuddyPage.tsx"
@@ -82,7 +82,7 @@ export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> 
     }
   }, [shared])
 
-  const active = shared.sideAskTarget.getActiveNode()
+  const active = useSyncExternalStore(shared.sideAskTarget.subscribeActive, shared.sideAskTarget.getActiveNode)
   const menuHeight = MENU_PADDING * 2 + ROW_HEIGHT * (active === undefined ? 2 : 3)
 
   useLayoutEffect(() => {
@@ -113,7 +113,7 @@ export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> 
       {active !== undefined && (
         <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("append") }}>追加到当前侧问</Button>
       )}
-      <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("new") }}>详细追问</Button>
+      <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("new") }}>新建侧边追问</Button>
       <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("main") }}>引用到主会话</Button>
     </MenuSurface>
   )

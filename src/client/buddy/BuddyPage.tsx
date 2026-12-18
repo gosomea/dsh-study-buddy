@@ -21,8 +21,9 @@ export interface BuddyShared {
     subscribe(l: () => void): () => void
     set(nodeId: string, reference?: import("../../core/references.ts").StudyReference): void
     focusNode(nodeId: string): void
-    getActiveNode(): { nodeId: string } | undefined
-    markActive(nodeId: string | undefined): void
+    getActiveNode(): { nodeId: string; mainSessionId?: string } | undefined
+    subscribeActive(listener: () => void): () => void
+    markActive(nodeId: string | undefined, mainSessionId?: string): void
     clear(): void
   }
   pendingReference: {
@@ -68,8 +69,11 @@ function readUi(mainSessionId: string): UiState {
 }
 
 export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsRenderSlots<"study-buddy.conversation"> & { shared: BuddyShared }) {
-  const { shared, SessionProvider, renderSlot } = props
+  const { shared, SessionProvider, renderSlot, useTabInfo } = props
   const sessionId = String(props.sessionId)
+  // Only the side-question chat rendered while this tab is actually visible is an
+  // “active side ask”; the selection menu must not offer “追加到当前侧问” otherwise.
+  const { tab } = useTabInfo()
   const [ui, setUi] = useState<UiState>(() => readUi(sessionId))
   const [tree, setTree] = useState<StudyTreeView | undefined>()
   const [error, setError] = useState<string | undefined>()
@@ -84,7 +88,6 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
       const target = shared.sideAskTarget.getSnapshot()
       if (target !== undefined) {
         setUi(prev => ({ ...prev, activeView: "chat", activeNodeId: target.nodeId }))
-        shared.sideAskTarget.markActive(target.nodeId)
         // Carry the structured source reference into the new node's composer.
         if (target.reference !== undefined) shared.pendingReference.set({ nodeId: target.nodeId, sessionId: "", reference: target.reference })
         shared.sideAskTarget.clear()
@@ -93,6 +96,20 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
     apply()
     return shared.sideAskTarget.subscribe(apply)
   }, [shared])
+
+  // Publish the currently visible side question for the selection menu.
+  const rootId = tree?.tree.rootNodeId
+  useEffect(() => {
+    const visibleNodeId = ui.activeView === "chat" && tab.visible && ui.activeNodeId !== undefined && ui.activeNodeId !== rootId
+      ? ui.activeNodeId
+      : undefined
+    shared.sideAskTarget.markActive(visibleNodeId, visibleNodeId === undefined ? undefined : sessionId)
+  }, [shared, sessionId, ui.activeView, ui.activeNodeId, tab.visible, rootId])
+
+  // Closing the tab (unmount) leaves no visible side ask behind.
+  useEffect(() => () => {
+    if (shared.sideAskTarget.getActiveNode()?.mainSessionId === sessionId) shared.sideAskTarget.markActive(undefined)
+  }, [shared, sessionId])
 
   useEffect(() => {
     try { localStorage.setItem(`study-buddy.ui.${sessionId}`, JSON.stringify(ui)) } catch { /* ignore */ }
@@ -150,7 +167,6 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
 
   const openNode = (nodeId: string): void => {
     patchUi({ activeView: "chat", activeNodeId: nodeId })
-    shared.sideAskTarget.markActive(nodeId)
   }
 
   const activeNodeId: string | undefined = ui.activeNodeId ?? tree?.tree.rootNodeId
