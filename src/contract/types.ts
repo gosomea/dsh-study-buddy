@@ -29,6 +29,8 @@ export interface StudyNode {
   title?: string
   /** Idempotency key from the create request; reused requests return the same node. */
   requestKey?: string
+  /** Product role of the node: absent for an ordinary side question; 'organize' for the AI note organizer. */
+  kind?: 'organize'
   /** Whether the node is included in generated notes; the root is always included. */
   included: boolean
   createdAt: string
@@ -112,20 +114,37 @@ export interface CreateNodeRequest {
   anchor: StudyAnchor
   requestKey: string
   title?: string
+  /** Force the child session's agent preset instead of inheriting the parent's. */
+  agentPreset?: string
+  /** Product role of the new node ('organize' shows it in the tree even before its first prompt). */
+  kind?: 'organize'
 }
 
 /** Study Buddy user settings edited in the Buddy settings view. */
 export interface StudySettings {
-  /** Default note inclusion scope. */
-  defaultIncludeAll: boolean
-  /** Whether side-question node sessions default to the read-only preset. */
-  readOnlyNodes: boolean
   /** System prompt text for the Study preset (editable in the Buddy settings view). */
   presetPrompt?: string
+  /** Prompt pre-filled into the Study side-question created by “用 AI 整理”. */
+  organizePrompt?: string
   /** Workspace-relative template directory. */
   templateDir: string
   /** Workspace-relative note output directory. */
   notesDir: string
+}
+
+/** One note-template file as shown in the settings view. */
+export interface StudyTemplateFile {
+  name: string
+  purpose: string
+  content: string
+  /** True when the file does not exist yet and the built-in source would be used. */
+  builtin: boolean
+}
+
+/** One generated note version plus its rendered summary data. */
+export interface StudyNoteListEntry extends StudyNoteVersionMeta {
+  title?: string
+  stats?: StudyCorpus['stats']
 }
 
 /** Result of the study_generate_note tool. */

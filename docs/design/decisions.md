@@ -148,3 +148,17 @@ StudyTree、笔记版本元数据、模板存工作区 `.study/`（相对路径�
 
 - locale 元数据标题“Study Buddy / 学习伴侣”，描述“在任意会话里侧问出会话树，并一键生成 Markdown/HTML 笔记”。
 - 客户端字典：`sideAsk`/`quoteAsk`、`buddy.*`（功能页）、`view.chat`（侧问对话）/`view.tree`（会话树）/`view.notes`（笔记）/`view.settings`（设置）、`source.*`（来源条）、`path.*`（路径条）、`node.*`（节点状态/操作）、`notes.*`、`settings.*`、`preset.*`。
+
+## 已定（2026-12-18，第二轮体验优化）
+
+### D20. 树画布、AI 整理走 Study 侧问、设置对齐 DSH 原生能力
+
+- **树实时刷新**：BuddyPage 订阅 `ctx.sessions.list`（running/updatedAt）并在页签可见时 2.5s 轮询；数据变化才重取 `readTree`，更新不闪 loading。取代“只在本插件动作后刷新”。
+- **主节点特殊态**：根节点（主会话）不可点击（无 role/tabindex/hover），带“主线”Tag 与专用边框/底色；PathBar 的根为静态文本。
+- **画布（取代 D13“不做自由缩放/固定列宽”）**：`transform: translate/scale` 视口；空白拖拽平移、Ctrl/⌘+滚轮与 +/- 缩放、适应窗口、居中当前节点、双击空白复位；**节点可自由拖动摆放（只改位置，不改父子关系，偏移存 localStorage）**；网格点阵底；折叠不再是全局按钮，改为卡片上的 `⌄ 子节点数` 徽标（只隐藏后代）；视角与偏移按主会话持久化。
+- **“用 AI 整理”改为新建 Study 侧问**（取代 D7 的“一次性 ctx.llm 调用”作为主路径）：在主会话最新一轮 fork 一个 Study preset 子节点（`kind:'organize'`，即使未提问也显示在树里），composer 预填 `organizePrompt`，**不自动发送**，用户可改后发送；系统提示模型先 `study_read_tree`（读整棵树全部问答）再 `study_generate_note({content})` 保存笔记版本。
+- **新工具**：`study_read_tree`（返回整棵树 corpus）；`study_generate_note` 新增 `content` 参数（模型写的 Markdown 直接存为 agent 版本，经 note 模板渲染）。
+- **设置重做**：设置项为 `{presetPrompt, organizePrompt, templateDir, notesDir}`；**删除** `defaultIncludeAll`、`readOnlyNodes`（旧 settings.json 里的字段读取时丢弃）；`presetPrompt`/`organizePrompt` 始终有默认值并支持“恢复默认”；新增模板管理 API/UI（5 个模板文件列表、查看、编辑保存、重置内置，Handlebars 保存前校验语法）；`includeAll` 仅作为笔记生成时的临时勾选项。
+- **子会话继承主会话模型/权限/推理强度**：fork 不再调用 `permissionPresets.set(...,'read-only')`；模型选型与权限 knob 通过 seed 前缀（`model/selection`、`permission/preset`、`sandbox/mode`、`approval/policy`）继承；需要只读时在节点 composer 的原生权限/模型控件里改。
+- **笔记 UI**：改为顶部主操作（生成笔记 / 用 AI 整理）+ 版本列表 + 右侧原生 `MarkdownText` 预览（取代 `<pre>`）。
+

@@ -1,12 +1,13 @@
-/** NotesView: note versions, generation, preview, and export. */
+/** NotesView: note versions, AI organize → Study side-question, preview, and export. */
 import { useEffect, useState } from "react"
 import { fileAddressFor } from "@deepseek-ai/dsh-util-workspace-path"
 import type { StudyNoteVersionMeta } from "../../contract/types.ts"
 import type { BuddyShared } from "./BuddyPage.tsx"
 import { studyApi } from "../api.ts"
 import { IconCopy, IconDownload, IconNote, IconRefresh } from "../icons.tsx"
-import type { ISessions } from "@deepseek-ai/dsh-api-session-controller/client"
-import { Button, Checkbox, Tag } from "@deepseek-ai/dsh-client-ui-primitives/client"
+import { Button, Checkbox, MarkdownText, Tag } from "@deepseek-ai/dsh-client-ui-primitives/client"
+
+const MD_LABELS = { code: { copyLabel: "复制", copiedLabel: "已复制" }, footnotes: "脚注" }
 
 export function NotesView({ sessionId, shared }: { sessionId: string; shared: BuddyShared }) {
   const [versions, setVersions] = useState<StudyNoteVersionMeta[]>([])
@@ -31,15 +32,29 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
     void studyApi.readNote(sessionId, activeId).then(note => setMarkdown(note.markdown)).catch(() => setMarkdown(""))
   }, [sessionId, activeId])
 
-  const generate = async (agent: boolean): Promise<void> => {
-    setBusy(agent ? "agent" : "direct")
+  const generate = async (): Promise<void> => {
+    setBusy("direct")
     try {
-      const result = agent
-        ? await studyApi.generateAgentNote(sessionId, { includeAll })
-        : await studyApi.generateNote(sessionId, { includeAll })
+      const result = await studyApi.generateNote(sessionId, { includeAll })
       await reload()
       setActiveId(result.versionId)
       shared.toast.show("已生成笔记", "success")
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : String(reason))
+    } finally { setBusy(undefined) }
+  }
+
+  /** “用 AI 整理”: create a Study-preset side question at the latest turn with the organize prompt pre-filled. */
+  const organize = async (): Promise<void> => {
+    setBusy("organize")
+    try {
+      const { node } = await studyApi.organizeNode(sessionId)
+      shared.sideAskTarget.set(node.id, undefined)
+      shared.sideAskTarget.markActive(node.id)
+      shared.revision.bump()
+      shared.requestDraftPrompt.set({ nodeId: node.id, prompt: (await studyApi.readSettings(sessionId)).settings.organizePrompt ?? "" })
+      shared.ctx.sidebarRight.openTabIn(sessionId as never, "study-buddy")
+      shared.toast.show("已新建 Study 侧问，确认提示词后发送", "success")
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason))
     } finally { setBusy(undefined) }
@@ -63,7 +78,6 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
     try {
       const note = await studyApi.readNote(sessionId, activeId)
       const file = which === "md" ? note.notePath : note.htmlPath
-      // sessionFileAddress names a file under a Session's workspace; notePath is absolute.
       const address = fileAddressFor(sessionId, undefined, file)
       shared.ctx.sidebarRight.openResourceIn(sessionId as never, address)
     } catch (reason: unknown) {
@@ -74,37 +88,41 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
   return (
     <div className="sb-notes">
       <div className="sb-toolbar">
-        <Button size="sm" variant="ghost" disabled={busy !== undefined} onClick={() => { void generate(false) }}>{busy === "direct" ? "正在生成…" : "生成笔记"}</Button>
-        <Button size="sm" variant="ghost" disabled={busy !== undefined} onClick={() => { if (window.confirm("用 agent 整理会消耗模型调用，继续？")) void generate(true) }}>用 agent 整理</Button>
+        <Button size="sm" variant="primary" disabled={busy !== undefined} onClick={() => { void generate() }}>{busy === "direct" ? "正在生成…" : "生成笔记"}</Button>
+        <Button size="sm" variant="outline" disabled={busy !== undefined} onClick={() => { void organize() }}>{busy === "organize" ? "正在新建…" : "用 AI 整理"}</Button>
         <div className="sb-spacer" />
         <Button size="sm" variant="ghost" icon={<IconRefresh size={14} />} onClick={() => { void reload() }} aria-label="刷新" title="刷新" />
       </div>
-      <div className="sb-toolbar" style={{ borderTop: "none" }}>
-        <Checkbox checked={includeAll} onChange={setIncludeAll} label="包含全部节点（默认仅已收入）" />
+      <div className="sb-toolbar sb-toolbar-flat">
+        <Checkbox checked={includeAll} onChange={setIncludeAll} label="包含未收入的节点" />
       </div>
-      {error !== undefined && <div role="alert" style={{ padding: "4px 12px", color: "var(--dsw-alias-state-error-primary)", fontSize: 12 }}>{error}</div>}
-      <div className="sb-notes-list">
-        {versions.length === 0 && <div style={{ padding: 12, color: "var(--dsw-alias-label-tertiary)", fontSize: 12 }}>还没有笔记。点击“生成笔记”生成第一版。</div>}
-        {versions.map(v => (
-          <div key={v.id} className="sb-version" data-active={v.id === activeId} onClick={() => setActiveId(v.id)}>
-            <IconNote size={14} />
-            <span style={{ fontSize: 12 }}>{new Date(v.createdAt).toLocaleString()}</span>
-            <Tag tone="outline">{v.mode}</Tag>
-          </div>
-        ))}
-      </div>
-      <div className="sb-notes-preview">
-        {activeId === undefined
-          ? <div style={{ color: "var(--dsw-alias-label-tertiary)" }}>选择一个版本预览。</div>
-          : <>
-              <div className="sb-toolbar" style={{ border: "none", padding: 0, marginBottom: 8 }}>
-                <Button size="sm" variant="ghost" icon={<IconCopy size={12} />} onClick={() => { void copy() }}>复制 Markdown</Button>
-                <Button size="sm" variant="ghost" icon={<IconDownload size={12} />} onClick={download}>下载</Button>
-                <Button size="sm" variant="ghost" icon={<IconNote size={12} />} onClick={() => { void openInSidebar("md") }}>打开 Markdown</Button>
-                <Button size="sm" variant="ghost" icon={<IconNote size={12} />} onClick={() => { void openInSidebar("html") }}>打开 HTML</Button>
-              </div>
-              <pre className="sb-md">{markdown}</pre>
-            </>}
+      {error !== undefined && <div role="alert" className="sb-error">{error}</div>}
+      <div className="sb-notes-body">
+        <div className="sb-notes-list" role="listbox" aria-label="笔记版本">
+          {versions.length === 0 && <div className="sb-placeholder">还没有笔记。点击“生成笔记”或“用 AI 整理”。</div>}
+          {versions.map(v => (
+            <button key={v.id} type="button" role="option" aria-selected={v.id === activeId} className="sb-version" data-active={v.id === activeId} onClick={() => setActiveId(v.id)}>
+              <IconNote size={14} />
+              <span className="sb-version-time">{new Date(v.createdAt).toLocaleString()}</span>
+              <Tag tone="outline">{v.mode}</Tag>
+            </button>
+          ))}
+        </div>
+        <div className="sb-notes-preview">
+          {activeId === undefined
+            ? <div className="sb-placeholder">选择一个版本预览。</div>
+            : <>
+                <div className="sb-notes-preview-bar">
+                  <Button size="sm" variant="ghost" icon={<IconCopy size={12} />} onClick={() => { void copy() }}>复制</Button>
+                  <Button size="sm" variant="ghost" icon={<IconDownload size={12} />} onClick={download}>下载</Button>
+                  <Button size="sm" variant="ghost" icon={<IconNote size={12} />} onClick={() => { void openInSidebar("md") }}>打开 Markdown</Button>
+                  <Button size="sm" variant="ghost" icon={<IconNote size={12} />} onClick={() => { void openInSidebar("html") }}>打开 HTML</Button>
+                </div>
+                <div className="sb-markdown">
+                  <MarkdownText text={markdown} labels={MD_LABELS} variant="body" />
+                </div>
+              </>}
+        </div>
       </div>
     </div>
   )

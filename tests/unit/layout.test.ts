@@ -38,6 +38,22 @@ describe("layoutTree", () => {
     expect(layout.nodes.find(n => n.node.id === "a")).toBeDefined()
   })
 
+  it("applies manual offsets without changing relationships or parent position", () => {
+    const baseLayout = layoutTree(tree(), new Set())
+    const moved = layoutTree(tree(), new Set(), { a: { x: 120, y: 40 } })
+    const baseRoot = baseLayout.nodes.find(n => n.node.id === "node_root")
+    const baseA = baseLayout.nodes.find(n => n.node.id === "a")
+    const baseA1 = baseLayout.nodes.find(n => n.node.id === "a1")
+    const movedA = moved.nodes.find(n => n.node.id === "a")
+    const movedRoot = moved.nodes.find(n => n.node.id === "node_root")
+    const movedA1 = moved.nodes.find(n => n.node.id === "a1")
+    expect((movedA?.x ?? 0)).toBeGreaterThan(baseA?.x ?? 0)
+    // root and a1 keep their own automatic layout; only the viewport origin shifts.
+    expect((movedRoot?.x ?? 0) - (movedA1?.x ?? 0)).toBe((baseRoot?.x ?? 0) - (baseA1?.x ?? 0))
+    expect(moved.edges.length).toBe(3)
+    expect(moved.edges.find(e => e.from === "a")?.x1).toBe((movedA?.x ?? 0) + movedA!.width)
+  })
+
   it("produces a smooth edge path", () => {
     const layout = layoutTree(tree(), new Set())
     const path = edgePath(layout.edges[0]!)

@@ -1,11 +1,12 @@
 /** Study preset content plugin: learning-oriented system prompt + note-generation tool. */
+import type { Context } from "@deepseek-ai/cordis"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import type { Context } from "@deepseek-ai/cordis"
 import type {} from "@deepseek-ai/dsh-system-prompt"
 import type {} from "@deepseek-ai/dsh-tools"
 import { registerStudyNoteTool } from "./tool.ts"
 import type { StudyService } from "./service.ts"
+import { DEFAULT_STUDY_PROMPT, DEFAULT_ORGANIZE_PROMPT } from "../core/settings.ts"
 
 /** Preset id offered when creating a study session. */
 export const STUDY_PRESET_ID = "study"
@@ -13,12 +14,7 @@ export const STUDY_PRESET_ID = "study"
 /** Required services for the preset content plugin. */
 export const inject = ["tools", "systemPrompt"]
 
-/** Default learning-oriented prompt when the user has not customized it. */
-export const DEFAULT_STUDY_PROMPT =
-  "You are a study companion. Help the user learn by answering clearly and encouraging follow-up side questions "
-  + "on anything they do not understand. When the user asks to organize, summarize, or export what they learned, "
-  + "call the study_generate_note tool to turn the whole session tree (the main conversation and every side-question "
-  + "branch) into a Markdown/HTML note in the workspace."
+export { DEFAULT_STUDY_PROMPT, DEFAULT_ORGANIZE_PROMPT }
 
 let serviceRef: StudyService | undefined
 /** Preset scopes that have applied but whose tool registration is waiting for StudyService. */

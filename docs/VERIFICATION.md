@@ -100,3 +100,15 @@
 
 - 摘要/引用线程上下文包、子卡片只覆盖了部分单测。
 - 窄屏与深色主题、卸载清理未做真实浏览器验证。
+
+### 第二轮体验优化（2026-12-18，3098 隔离宿主真实浏览器验证）
+
+- **树画布**：3098 实测根节点 `cursor: default`、无 role/tabindex、点击不跳转；工具栏含“侧问 / − 100% ＋ / 适应窗口 / 居中 / 刷新”；放大 100%→110%，适应窗口回 100%；**节点自由拖动** delta (60,80) 精确匹配；网格点阵底、主线 Tag、折叠徽标 `⌄1`。
+- **树实时刷新**：订阅 `ctx.sessions.list`（running/updatedAt）+ 2.5s 可见页签轮询，回答完成/新节点自动更新（代码路径验证；3098 真实验证组织节点出现即由该刷新带出）。
+- **设置页**：分区“学习模式（Study preset）/ AI 整理笔记 / 笔记模板 / 目录”；预设提示词 380 字默认真实显示；模板列表 5 个（direct.md.hbs、direct.html.hbs、note.md.hbs、note.html.hbs、prompt.md）可选中编辑、保存、重置。
+- **“用 AI 整理”**：3098 实测 → 新建侧问节点「AI 整理笔记」（`kind:organize`、`agentPreset:study`、锚点主会话第 1 轮），自动切到侧问视图，composer 预填 192 字 organizePrompt，刷新后草稿仍在；**不自动发送**。子会话 header 实测 `agentPreset:"study"`、`origin:"side"`，权限 preset 为继承来的 `workspace-write`（不再强制 read-only）。
+- **端到端工具链**：在上述节点发送整理提示词后，模型 8 秒内完成：页面可见 `study_read_tree` 与 `study_generate_note` 工具调用；`.study/notes/<mainSessionId>/<version>/` 新增 `note.md/note.html/source.md/meta.json`（mode:'agent'，includedCards 含追问节点）。模型生成的笔记覆盖主线第 1 轮与追问节点，带锚点链接。
+- **笔记 UI**：顶部“生成笔记 / 用 AI 整理”、版本列表（时间 + mode Tag）、原生 `MarkdownText` 预览（取代 `<pre>`）；includeAll 改为生成时临时勾选。
+- **测试/构建**：tsc 0 错误；vitest 8 文件 36 测试通过（新增 layout 偏移/自由拖动、settings 新默认与旧字段丢弃、templates 模板管理 3 测试）；pnpm build 通过（lib/client.js 114 kB）。
+- **限制**：画布拖动与缩放等已自动化验证；深色下新画布与设置页仅沿用 token（未单独截图核对）；“用 AI 整理”在 3098 中产生了 2 个组织节点（两次测试各一次），均有会话保留。
+

@@ -1,7 +1,7 @@
 /** Thin fetch client for the study-buddy Host HTTP routes. */
 import { STUDY_API } from "../contract/protocol.ts"
 import type {
-  CreateNodeRequest, StudyGenerateNoteResult, StudyNode, StudyNoteVersionMeta, StudySettings, StudyTreeView,
+  CreateNodeRequest, StudyGenerateNoteResult, StudyNode, StudyNoteVersionMeta, StudySettings, StudyTemplateFile, StudyTreeView,
 } from "../contract/types.ts"
 import type { ExtractedTurn } from "../core/corpus.ts"
 
@@ -26,6 +26,9 @@ export const studyApi = {
   readTree: (sessionId: string) => request<StudyTreeView>(STUDY_API.tree(sessionId)),
   createNode: (sessionId: string, body: CreateNodeRequest) =>
     request<{ node: StudyNode }>(STUDY_API.nodes(sessionId), { method: "POST", body: JSON.stringify(body) }),
+  /** Create the Study organize side-question (Study preset, organize prompt pre-filled). */
+  organizeNode: (sessionId: string) =>
+    request<{ node: StudyNode; prompt: string }>(STUDY_API.organize(sessionId), { method: "POST", body: JSON.stringify({}) }),
   updateNode: (sessionId: string, nodeId: string, patch: { title?: string; included?: boolean }) =>
     request<{ node: StudyNode }>(STUDY_API.node(sessionId, nodeId), { method: "PATCH", body: JSON.stringify(patch) }),
   deleteNode: (sessionId: string, nodeId: string) =>
@@ -43,6 +46,14 @@ export const studyApi = {
   /** Merge and persist workspace settings. */
   updateSettings: (sessionId: string, patch: Partial<StudySettings>) =>
     request<{ settings: StudySettings }>(STUDY_API.settings(sessionId), { method: "PATCH", body: JSON.stringify(patch) }),
+  /** List template files with their current or built-in content. */
+  listTemplates: (sessionId: string) => request<{ files: StudyTemplateFile[] }>(STUDY_API.templates(sessionId)),
+  /** Save one template file. */
+  saveTemplate: (sessionId: string, name: string, content: string) =>
+    request<{ file: StudyTemplateFile }>(STUDY_API.template(sessionId, name), { method: "PUT", body: JSON.stringify({ content }) }),
+  /** Restore one template file to the built-in source. */
+  resetTemplate: (sessionId: string, name: string) =>
+    request<{ file: StudyTemplateFile }>(`${STUDY_API.template(sessionId, name)}/reset`, { method: "POST", body: JSON.stringify({}) }),
 }
 
 export type { StudyAnchor } from "../contract/types.ts"

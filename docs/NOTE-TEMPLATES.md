@@ -9,7 +9,7 @@
 | `note.md.hbs` | agent 讲义源文本 → Markdown 模板 | agent 路径完成后渲染 |
 | `note.html.hbs` | agent 讲义源文本 → HTML 模板 | agent 路径完成后渲染 |
 | `prompt.md` | agent 讲义化提示词（含 `{{corpus}}`） | 每次 agent 生成前 |
-| `study-preset.md` | study preset 的 system prompt 模板 | 组装 study preset 的 system prompt 时 |
+| `prompt.md` | AI 整理提示词模板（含 `{{corpus}}`，供旧一次性 agent 路径使用）；新的“用 AI 整理”用设置里的 `organizePrompt` | 设置里手动编辑或一次性 generator |
 
 ## 直接路径变量
 
@@ -32,9 +32,9 @@
 - HTML → `<a class="study-anchor" href="#...">`；
 - 不认识的标记原样保留。
 
-## study preset 的 system prompt 模板
+## study preset 的 system prompt（设置字段 presetPrompt）
 
-`study-preset.md` 是学习导向指令，注入 study preset 的 system prompt（`ctx.systemPrompt.section`）。它引导模型：
+学习导向指令存于 `.study/settings.json` 的 `presetPrompt` 字段，在设置页“学习模式”里编辑（不再使用模板文件 `study-preset.md`），注入 study preset 的 system prompt（`ctx.systemPrompt.section`）。它引导模型：
 
 - 这是学习会话，鼓励用户就任何不懂的点侧问；
 - 学完可调用 `study_generate_note` 工具，把整棵会话树整理成 Markdown/HTML 笔记。
@@ -46,5 +46,5 @@
 - 只改样式：编辑 `direct.html.hbs` 的 `<style>`，重新点“直接生成笔记”，不调用模型。
 - 只改讲义结构：编辑 `prompt.md`，重新点“用 agent 整理成讲义”。
 - 只改讲义版外观：编辑 `note.md.hbs`/`note.html.hbs`，对已有 `source.md` 重新渲染。
-- 改学习模式行为：编辑 `study-preset.md`。
+- 改学习模式行为：在设置页编辑“学习模式（Study preset）提示词”（`presetPrompt`）。
 - 恢复默认：删除对应模板文件后再生成一次，插件会重新播种内置模板；不会自动修复你改过的模板。

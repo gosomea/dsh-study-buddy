@@ -113,6 +113,32 @@ export function createPendingReferenceStore(): PendingReferenceStore {
   }
 }
 
+
+/** One pending plain-text prompt to pre-fill into a node composer (never auto-sent). */
+export interface PendingPrompt {
+  nodeId: string
+  prompt: string
+}
+
+/** Pending composer prompt store for one node. */
+export interface PendingPromptStore {
+  getSnapshot(): PendingPrompt | undefined
+  subscribe(listener: () => void): () => void
+  set(value: PendingPrompt): void
+  clear(): void
+}
+
+/** Create the pending composer prompt store. */
+export function createPendingPromptStore(): PendingPromptStore {
+  const store = createSnapshotStore<PendingPrompt | undefined>(undefined)
+  return {
+    getSnapshot: store.getSnapshot,
+    subscribe: store.subscribe,
+    set: (value) => { store.set(value) },
+    clear: () => { store.set(undefined) },
+  }
+}
+
 /** Root-level toast store; one toast shows at a time. */
 export interface ToastStore {
   getSnapshot(): ToastState | undefined

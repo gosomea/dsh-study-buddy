@@ -31,6 +31,12 @@ export interface BuddyShared {
     set(value: import("../store.ts").PendingReference): void
     clear(): void
   }
+  requestDraftPrompt: {
+    getSnapshot(): import("../store.ts").PendingPrompt | undefined
+    subscribe(l: () => void): () => void
+    set(value: import("../store.ts").PendingPrompt): void
+    clear(): void
+  }
 }
 
 export type BuddyViewId = "chat" | "tree" | "notes" | "settings"
@@ -99,6 +105,43 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
     return () => { live = false }
   }, [sessionId, shared.revision.getSnapshot()])
 
+  // Live refresh: the Host Session list publishes running/updatedAt changes while
+  // answers stream; a visible-tab tick covers nodes whose own session changes do
+  // not move the list (a side node is not a list member).
+  useEffect(() => {
+    let alive = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let lastKey = ""
+    const refresh = (): void => {
+      if (!alive || document.visibilityState !== "visible") return
+      void studyApi.readTree(sessionId).then(value => {
+        if (alive) setTree(value)
+      }).catch(() => { /* keep the previous tree on a transient failure */ })
+    }
+    const sessions = shared.ctx.get("sessions") as { list?: { subscribe?: (l: () => void) => () => void; getSnapshot?: () => { ids?: string[]; byId?: Record<string, { running?: boolean; updatedAt?: number }> } } } | undefined
+    const keyOf = (): string => {
+      const snap = sessions?.list?.getSnapshot?.()
+      if (snap === undefined || snap.byId === undefined) return ""
+      return Object.entries(snap.byId).map(([id, row]) => `${id}:${row.running === true ? 1 : 0}:${String(row.updatedAt ?? 0)}`).join("|")
+    }
+    const onList = (): void => {
+      const key = keyOf()
+      if (key === lastKey) return
+      lastKey = key
+      if (timer !== undefined) clearTimeout(timer)
+      timer = setTimeout(refresh, 300)
+    }
+    lastKey = keyOf()
+    const unsub = sessions?.list?.subscribe?.(onList)
+    const interval = setInterval(() => { onList(); refresh() }, 2500)
+    return () => {
+      alive = false
+      if (timer !== undefined) clearTimeout(timer)
+      clearInterval(interval)
+      unsub?.()
+    }
+  }, [sessionId, shared])
+
   const patchUi = (patch: Partial<UiState>): void => setUi(prev => ({ ...prev, ...patch }))
 
   const openNode = (nodeId: string): void => {
@@ -117,7 +160,7 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
     if (ui.activeView === "tree") {
       return <TreeView {...common} collapsed={new Set(ui.collapsed)} onToggleCollapsed={(id, next) => {
         patchUi({ collapsed: next ? [...ui.collapsed, id] : ui.collapsed.filter(x => x !== id) })
-      }} onCollapseAll={() => patchUi({ collapsed: tree.tree.nodes.filter(n => n.id !== tree.tree.rootNodeId).map(n => n.id) })} onExpandAll={() => patchUi({ collapsed: [] })} />
+      }} />
     }
     if (ui.activeView === "notes") return <NotesView sessionId={sessionId} shared={shared} />
     return <SettingsView sessionId={sessionId} shared={shared} />

@@ -22,10 +22,13 @@ export function PathBar({ tree, activeNodeId, openNode }: {
         if (node === undefined) return <span key="gap" className="sb-path-sep">…</span>
         const isCurrent = node.id === activeNodeId
         const title = tree.nodes[node.id]?.displayTitle ?? "节点"
+        const isRoot = node.id === tree.tree.rootNodeId
         return (
           <span key={node.id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
             {i > 0 && <span className="sb-path-sep">›</span>}
-            <button className="sb-path-item" data-current={isCurrent} onClick={() => openNode(node.id)}>{isCurrent ? title : title.slice(0, 16)}</button>
+            {isRoot
+              ? <span className="sb-path-root" title="主会话在中间对话">{title.slice(0, 16)}</span>
+              : <button className="sb-path-item" data-current={isCurrent} onClick={() => openNode(node.id)}>{isCurrent ? title : title.slice(0, 16)}</button>}
           </span>
         )
       })}

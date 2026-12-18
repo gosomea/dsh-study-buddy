@@ -12,6 +12,7 @@ import { IconTrash } from "../icons.tsx"
 import { Button, Checkbox, Tag } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import { studyApi } from "../api.ts"
 import { insertReferenceForSession } from "../references.tsx"
+import { inputActionsFor } from "../input-bridge.tsx"
 
 export interface ChatViewProps {
   tree: StudyTreeView
@@ -56,6 +57,24 @@ export function ChatView({ tree, sessionId, shared, activeNodeId, openNode, Sess
         shared.toast.show(reason instanceof Error ? reason.message : String(reason))
       })
     })
+  }, [shared, id, session])
+
+  // A prompt requested by “用 AI 整理” lands in this node's composer (editable, never auto-sent).
+  useEffect(() => {
+    const apply = (): void => {
+      const pending = shared.requestDraftPrompt.getSnapshot()
+      if (pending === undefined || pending.nodeId !== id) return
+      shared.requestDraftPrompt.clear()
+      if (session === undefined) return
+      void inputActionsFor(String(session.sessionId)).then(actions => {
+        actions.setDraft(pending.prompt)
+        actions.persistDraft()
+      }).catch((reason: unknown) => {
+        shared.toast.show(reason instanceof Error ? reason.message : String(reason))
+      })
+    }
+    apply()
+    return shared.requestDraftPrompt.subscribe(apply)
   }, [shared, id, session])
 
   const onDelete = async (): Promise<void> => {

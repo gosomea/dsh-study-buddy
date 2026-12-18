@@ -94,7 +94,7 @@ export function registerStudyRoutes(
         if (!requireMethod(req, res, ["POST"])) return
         assertJsonRequest(req)
         const mainSessionId = part(parts, 3)
-        const body = await readJson<{ parentNodeId?: string; anchor?: unknown; requestKey?: string; title?: string }>(req)
+        const body = await readJson<{ parentNodeId?: string; anchor?: unknown; requestKey?: string; title?: string; agentPreset?: string; kind?: string }>(req)
         if (typeof body.parentNodeId !== "string" || body.parentNodeId === "") throw new StudyServiceError("parentNodeId is required")
         if (typeof body.requestKey !== "string" || body.requestKey === "") throw new StudyServiceError("requestKey is required")
         const request: CreateNodeRequest = {
@@ -102,6 +102,8 @@ export function registerStudyRoutes(
           anchor: validateAnchor(body.anchor),
           requestKey: body.requestKey,
           ...(body.title === undefined ? {} : { title: body.title }),
+          ...(body.agentPreset === undefined ? {} : { agentPreset: body.agentPreset }),
+          ...(body.kind === "organize" ? { kind: "organize" as const } : {}),
         }
         sendJson(res, 201, { node: await service.createNode(mainSessionId, request) })
         return
@@ -166,7 +168,7 @@ export function registerStudyRoutes(
           assertJsonRequest(req)
           const body = await readJson<Record<string, unknown>>(req)
           const patch: Record<string, unknown> = {}
-          for (const key of ["defaultIncludeAll", "readOnlyNodes", "presetPrompt", "templateDir", "notesDir"] as const) {
+          for (const key of ["presetPrompt", "organizePrompt", "templateDir", "notesDir"] as const) {
             if (key in body) patch[key] = body[key]
           }
           sendJson(res, 200, { settings: await service.updateSettingsFor(sessionId, patch as never) })
@@ -180,6 +182,44 @@ export function registerStudyRoutes(
       if (resource === "notes" && parts.length === 5) {
         if (!requireMethod(req, res, ["GET"])) return
         sendJson(res, 200, await service.readNoteVersion(part(parts, 3), part(parts, 4)))
+        return
+      }
+
+      // POST /organize/<mainSessionId>  → create the Study mock node with the organize prompt pre-filled
+      if (resource === "organize" && parts.length === 4) {
+        if (!requireMethod(req, res, ["POST"])) return
+        assertJsonRequest(req)
+        sendJson(res, 201, await service.createOrganizeNode(part(parts, 3)))
+        return
+      }
+
+      // GET /templates/<mainSessionId>  → list template files with content
+      if (resource === "templates" && parts.length === 4) {
+        if (!requireMethod(req, res, ["GET"])) return
+        sendJson(res, 200, { files: await service.listTemplatesFor(part(parts, 3)) })
+        return
+      }
+
+      // PUT /templates/<mainSessionId>/<name>  → save one template file
+      if (resource === "templates" && parts.length === 5) {
+        const sessionId = part(parts, 3)
+        const name = part(parts, 4)
+        if (req.method === "PUT") {
+          assertJsonRequest(req)
+          const body = await readJson<{ content?: string }>(req)
+          if (typeof body.content !== "string") throw new StudyServiceError("content is required")
+          sendJson(res, 200, { file: await service.saveTemplateFor(sessionId, name, body.content) })
+          return
+        }
+        methodNotAllowed(res, "PUT")
+        return
+      }
+
+      // POST /templates/<mainSessionId>/<name>/reset  → restore the built-in template
+      if (resource === "templates" && parts.length === 6 && parts[5] === "reset") {
+        if (!requireMethod(req, res, ["POST"])) return
+        assertJsonRequest(req)
+        sendJson(res, 200, { file: await service.resetTemplateFor(part(parts, 3), part(parts, 4)) })
         return
       }
 

@@ -7,13 +7,15 @@ import type { StudyBuddyConfig } from "../config.ts"
 import type {
   CreateNodeRequest, StudyAnchor, StudyCorpus, StudyNode, StudyNodeView,
   StudyTree, StudyTreeView, StudyNoteVersionMeta, StudyGenerateNoteResult,
+  StudyTemplateFile,
 } from "../contract/types.ts"
 import { buildCorpus, deriveStatus, extractQaPairs, extractTurns } from "../core/corpus.ts"
 import type { ExtractedTurn } from "../core/corpus.ts"
 import { renderAgentSource, renderDirect } from "../core/note.ts"
 import { StudyStore } from "../core/store.ts"
 import { childrenOf, findNode, preOrder, subtreeIds } from "../core/tree.ts"
-import { loadTemplates } from "../core/templates.ts"
+import { loadTemplates, TEMPLATE_FILES, compileTemplate } from "../core/templates.ts"
+import { BUILTIN_TEMPLATES } from "../core/builtin-templates.ts"
 import { readSettings, writeSettings } from "../core/settings.ts"
 import type { StudySettings } from "../contract/types.ts"
 import { forkNestedSideSession, readSessionEvents, readSessionTitle, sessionExists } from "./sessions.ts"
@@ -112,8 +114,11 @@ export class StudyService {
       }
     }
     if (displayTitle === "") displayTitle = isRoot ? "主会话" : "侧问"
+    // Nodes created before the organize kind existed are matched by their fixed title.
+    const kind = node.kind ?? (node.title === "AI 整理笔记" ? "organize" : undefined)
     return {
       ...node,
+      ...(kind === undefined ? {} : { kind }),
       status,
       displayTitle,
       ...(lastAnswerExcerpt === undefined ? {} : { lastAnswerExcerpt }),
@@ -134,12 +139,11 @@ export class StudyService {
       if (parent === undefined) throw new StudyServiceError(`parent node "${request.parentNodeId}" not found`, 404)
       validateAnchor(request.anchor)
       const title = request.title?.trim() || request.anchor.quote?.slice(0, 60) || `第 ${request.anchor.turn} 轮的侧问`
-      const settings = await readSettings(workspace)
       const child = await forkNestedSideSession(this.ctx, {
         parentSessionId: String(parent.sessionId),
         atSeq: request.anchor.seq,
         title,
-        readOnly: settings.readOnlyNodes,
+        ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
       })
       const now = new Date().toISOString()
       const node: StudyNode = {
@@ -149,6 +153,7 @@ export class StudyService {
         anchor: request.anchor,
         requestKey: request.requestKey,
         ...(request.title === undefined ? {} : { title: request.title }),
+        ...(request.kind === undefined ? {} : { kind: request.kind }),
         included: true,
         createdAt: now,
         updatedAt: now,
@@ -242,7 +247,7 @@ export class StudyService {
   async generateDirect(mainSessionId: string, options: { includeAll?: boolean } = {}): Promise<StudyGenerateNoteResult> {
     const workspace = await this.rootOf(mainSessionId)
     const settings = await readSettings(workspace)
-    const mergedOptions = { includeAll: options.includeAll ?? settings.defaultIncludeAll }
+    const mergedOptions = { includeAll: options.includeAll ?? false }
     const corpus = await this.buildCorpusFor(mainSessionId, mergedOptions)
     const templates = await loadTemplates(join(workspace, settings.templateDir), true)
     const rendered = renderDirect(corpus, templates)
@@ -253,7 +258,7 @@ export class StudyService {
   async generateAgent(mainSessionId: string, options: { includeAll?: boolean } = {}): Promise<StudyGenerateNoteResult & { warnings: string[] }> {
     const workspace = await this.rootOf(mainSessionId)
     const settings = await readSettings(workspace)
-    const mergedOptions = { includeAll: options.includeAll ?? settings.defaultIncludeAll }
+    const mergedOptions = { includeAll: options.includeAll ?? false }
     const corpus = await this.buildCorpusFor(mainSessionId, mergedOptions)
     const templates = await loadTemplates(join(workspace, settings.templateDir), true)
     const result = await generateAgentSource(this.ctx, corpus, templates["prompt.md"])
@@ -297,6 +302,28 @@ export class StudyService {
     }
   }
 
+  /**
+   * Create the Study side-question that organizes the tree into a note: a fresh
+   * child of the root anchored at the main conversation's latest turn, composed
+   * with the Study preset, with the organize prompt pre-filled in the composer.
+   */
+  async createOrganizeNode(mainSessionId: string): Promise<{ node: StudyNode; prompt: string }> {
+    const events = await readSessionEvents(this.ctx, mainSessionId)
+    const turns = extractTurns(events)
+    const last = turns.at(-1)
+    if (last === undefined) throw new StudyServiceError("主会话还没有已完成的回答，无法用 AI 整理。")
+    const settings = await this.readSettingsFor(mainSessionId)
+    const node = await this.createNode(mainSessionId, {
+      parentNodeId: "node_root",
+      anchor: { kind: "turn", turn: last.turn, seq: last.seq },
+      requestKey: `organize-${String(Date.now())}-${randomUUID().slice(0, 8)}`,
+      title: "AI 整理笔记",
+      agentPreset: "study",
+      kind: "organize",
+    })
+    return { node, prompt: settings.organizePrompt ?? "" }
+  }
+
   /** List note versions for a main session (newest first). */
   async listNoteVersions(mainSessionId: string): Promise<StudyNoteVersionMeta[]> {
     const workspace = await this.rootOf(mainSessionId)
@@ -327,6 +354,78 @@ export class StudyService {
     const markdown = await readFile(join(dir, "note.md"), "utf8").catch(() => "")
     const html = await readFile(join(dir, "note.html"), "utf8").catch(() => "")
     return { meta, markdown, html, notePath: join(dir, "note.md"), htmlPath: join(dir, "note.html") }
+  }
+
+  /** Save model-written Markdown as a new note version (rendered through the note templates). */
+  async saveNoteContent(mainSessionId: string, content: string, options: { includeAll?: boolean } = {}): Promise<StudyGenerateNoteResult> {
+    const workspace = await this.rootOf(mainSessionId)
+    const settings = await readSettings(workspace)
+    const corpus = await this.buildCorpusFor(mainSessionId, { includeAll: options.includeAll ?? true })
+    const templates = await loadTemplates(join(workspace, settings.templateDir), true)
+    const rendered = renderAgentSource(content, corpus, templates)
+    return this.writeVersion(workspace, mainSessionId, corpus, "agent", content, rendered, settings.notesDir)
+  }
+
+  /** The full learning corpus for the study_read_tree tool (every node, own Q&A only). */
+  async readTreeCorpus(mainSessionId: string): Promise<StudyCorpus> {
+    return this.buildCorpusFor(mainSessionId, { includeAll: true })
+  }
+
+  // ---- templates ----
+
+  /** List the note template files with their current or built-in source. */
+  async listTemplatesFor(sessionId: string): Promise<StudyTemplateFile[]> {
+    const workspace = await this.rootOf(sessionId)
+    const settings = await readSettings(workspace)
+    const dir = join(workspace, settings.templateDir)
+    const { readFile } = await import("node:fs/promises")
+    const files: StudyTemplateFile[] = []
+    for (const name of TEMPLATE_FILES) {
+      try {
+        const content = await readFile(join(dir, name), "utf8")
+        files.push({ name, purpose: templatePurpose(name), content, builtin: false })
+      } catch (error: unknown) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+        files.push({ name, purpose: templatePurpose(name), content: BUILTIN_TEMPLATES[name], builtin: true })
+      }
+    }
+    return files
+  }
+
+  /** Save one template file, rejecting syntax errors for Handlebars templates. */
+  async saveTemplateFor(sessionId: string, name: string, content: string): Promise<StudyTemplateFile> {
+    if (!(TEMPLATE_FILES as readonly string[]).includes(name)) throw new StudyServiceError(`unknown template "${name}"`, 404)
+    if (typeof content !== "string" || content.length > 512 * 1024) throw new StudyServiceError("template content is invalid")
+    if (name.endsWith(".hbs")) {
+      try { compileTemplate(name, content) } catch (error: unknown) {
+        throw new StudyServiceError(error instanceof Error ? error.message : String(error))
+      }
+    }
+    const workspace = await this.rootOf(sessionId)
+    const settings = await readSettings(workspace)
+    const dir = join(workspace, settings.templateDir)
+    const { mkdir, writeFile } = await import("node:fs/promises")
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, name), content, "utf8")
+    return { name, purpose: templatePurpose(name), content, builtin: false }
+  }
+
+  /** Replace one template file with the built-in source. */
+  async resetTemplateFor(sessionId: string, name: string): Promise<StudyTemplateFile> {
+    if (!(TEMPLATE_FILES as readonly string[]).includes(name)) throw new StudyServiceError(`unknown template "${name}"`, 404)
+    return this.saveTemplateFor(sessionId, name, BUILTIN_TEMPLATES[name as keyof typeof BUILTIN_TEMPLATES])
+  }
+}
+
+/** Human-readable purpose for each template file. */
+function templatePurpose(name: string): string {
+  switch (name) {
+    case "direct.md.hbs": return "直接生成笔记的 Markdown 模板"
+    case "direct.html.hbs": return "直接生成笔记的 HTML 模板"
+    case "note.md.hbs": return "AI 整理结果 → Markdown 模板"
+    case "note.html.hbs": return "AI 整理结果 → HTML 模板"
+    case "prompt.md": return "AI 整理提示词模板（含 {{corpus}}）"
+    default: return "模板"
   }
 }
 

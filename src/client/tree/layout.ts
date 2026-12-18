@@ -26,20 +26,33 @@ export interface TreeLayout {
   height: number
 }
 
-export const NODE_WIDTH = 220
-export const NODE_HEIGHT = 96
-export const COL_GAP = 64
-export const ROW_GAP = 20
+/** A manual position offset applied on top of the automatic layout. */
+export interface NodeOffset {
+  x: number
+  y: number
+}
+
+export const NODE_WIDTH = 232
+export const NODE_HEIGHT = 108
+export const COL_GAP = 72
+export const ROW_GAP = 24
+const PADDING = 32
 
 interface Cursor { y: number }
 
 /**
  * Compute the horizontal tree layout for the visible (non-collapsed) nodes.
+ * Manual offsets move a card freely without changing tree relationships or other cards.
  * @param tree - The session tree.
  * @param collapsed - Node ids whose subtree is collapsed.
+ * @param offsets - Per-node manual offsets (node id → offset).
  * @returns Positioned nodes and parent→child edges.
  */
-export function layoutTree(tree: StudyTree, collapsed: ReadonlySet<string>): TreeLayout {
+export function layoutTree(
+  tree: StudyTree,
+  collapsed: ReadonlySet<string>,
+  offsets: Readonly<Record<string, NodeOffset>> = {},
+): TreeLayout {
   const byParent = new Map<string, StudyNode[]>()
   for (const node of tree.nodes) {
     if (node.parentNodeId === undefined) continue
@@ -50,39 +63,53 @@ export function layoutTree(tree: StudyTree, collapsed: ReadonlySet<string>): Tre
   for (const list of byParent.values()) list.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 
   const nodes: LayoutNode[] = []
-  const edges: LayoutEdge[] = []
-  const byId = new Map<string, LayoutNode>()
-  const cursor: Cursor = { y: 0 }
+  const childIds = new Map<string, string[]>()
+  const cursor: Cursor = { y: PADDING }
 
   const place = (node: StudyNode, depth: number): LayoutNode => {
     const isCollapsed = collapsed.has(node.id)
     const children = isCollapsed ? [] : (byParent.get(node.id) ?? [])
-    const x = depth * (NODE_WIDTH + COL_GAP)
-    let placed: LayoutNode
+    const x = PADDING + depth * (NODE_WIDTH + COL_GAP)
+    let y: number
     if (children.length === 0) {
-      placed = { node, depth, x, y: cursor.y, width: NODE_WIDTH, height: NODE_HEIGHT }
+      y = cursor.y
       cursor.y += NODE_HEIGHT + ROW_GAP
     } else {
       const childLayouts = children.map(child => place(child, depth + 1))
       const top = childLayouts[0]?.y ?? cursor.y
       const last = childLayouts[childLayouts.length - 1]
       const bottom = (last?.y ?? cursor.y) + NODE_HEIGHT
-      const y = top + (bottom - top - NODE_HEIGHT) / 2
-      placed = { node, depth, x, y, width: NODE_WIDTH, height: NODE_HEIGHT }
-      for (const child of childLayouts) {
-        edges.push({ from: node.id, to: child.node.id, x1: x + NODE_WIDTH, y1: y + NODE_HEIGHT / 2, x2: child.x, y2: child.y + NODE_HEIGHT / 2 })
-      }
+      y = top + (bottom - top - NODE_HEIGHT) / 2
+    }
+    const offset = offsets[node.id]
+    const placed: LayoutNode = {
+      node, depth, x: Math.max(0, x + (offset?.x ?? 0)), y: Math.max(0, y + (offset?.y ?? 0)),
+      width: NODE_WIDTH, height: NODE_HEIGHT,
     }
     nodes.push(placed)
-    byId.set(node.id, placed)
+    childIds.set(node.id, children.map(child => child.id))
     return placed
   }
-
   const root = tree.nodes.find(node => node.id === tree.rootNodeId)
   if (root !== undefined) place(root, 0)
 
-  const maxX = nodes.reduce((max, n) => Math.max(max, n.x + NODE_WIDTH), 0)
-  return { nodes, edges, width: maxX, height: cursor.y }
+  const byId = new Map(nodes.map(n => [n.node.id, n]))
+  const edges: LayoutEdge[] = []
+  for (const node of nodes) {
+    for (const childId of childIds.get(node.node.id) ?? []) {
+      const child = byId.get(childId)
+      if (child === undefined) continue
+      edges.push({
+        from: node.node.id, to: childId,
+        x1: node.x + NODE_WIDTH, y1: node.y + NODE_HEIGHT / 2,
+        x2: child.x, y2: child.y + NODE_HEIGHT / 2,
+      })
+    }
+  }
+
+  const maxX = nodes.reduce((max, n) => Math.max(max, n.x + NODE_WIDTH), PADDING * 2)
+  const maxY = nodes.reduce((max, n) => Math.max(max, n.y + NODE_HEIGHT), PADDING * 2)
+  return { nodes, edges, width: maxX + PADDING, height: maxY + PADDING }
 }
 
 /** Smooth cubic path for one edge. */

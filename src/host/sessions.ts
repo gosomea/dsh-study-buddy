@@ -56,8 +56,8 @@ export async function forkNestedSideSession(ctx: Context, input: {
   parentSessionId: string
   atSeq: number
   title: string
-  /** Apply the read-only permission preset to the new child (side questions default to read-only). */
-  readOnly?: boolean
+  /** Agent preset id to force instead of inheriting the parent's composition (e.g. 'study'). */
+  agentPreset?: string
 }): Promise<{ sessionId: string }> {
   const parentId = input.parentSessionId as SessionId
   const observation = await ctx.sessionQuery.observeSession(parentId)
@@ -74,9 +74,13 @@ export async function forkNestedSideSession(ctx: Context, input: {
     childId = brandString<SessionId>(`session-${randomUUID()}`)
     const defaults = ctx.get("agentDefaultModel")
     const presets = ctx.get("agentPresets")
+    // The fork seed carries the parent's permission knob events and model selections,
+    // so the child inherits the main conversation's access policy, model, and
+    // reasoning effort unless an explicit preset override is requested.
+    const parentPreset = (observation.projections?.values as Record<string, string | undefined> | undefined)?.agentPreset
     const agentPreset = presets === undefined
       ? undefined
-      : (await presets.resolve((observation.projections?.values as Record<string, string | undefined> | undefined)?.agentPreset)).id
+      : (await presets.resolve(input.agentPreset ?? parentPreset)).id
     await ctx.agents.create({
       sessionId: childId,
       seed,
@@ -99,9 +103,6 @@ export async function forkNestedSideSession(ctx: Context, input: {
       setup: async (agentCtx, agent) => {
         agent.inbox.clear()
         if (presets !== undefined && agentPreset !== undefined) await presets.mount(agentCtx, agentPreset)
-        if (input.readOnly === true) {
-          try { agentCtx.get("permissionPresets")?.set(agent.session, "read-only") } catch { /* best effort */ }
-        }
         const titles = agentCtx.get("sessionTitle")
         if (titles !== undefined) {
           try { titles.rename(agent.session, input.title) } catch { /* best effort */ }
