@@ -4,6 +4,8 @@ export interface StudyReference {
   parentSessionId: string
   sourceMessageId: string
   sourceSeq: number
+  /** Turn number of the source message (for anchor creation; optional on old references). */
+  sourceTurn?: number
   sourceKind: "selection" | "turn"
   quote: string
   textOffset?: number
@@ -18,6 +20,7 @@ export function parseStudyReference(value: unknown): StudyReference {
   if (typeof r.parentSessionId !== "string" || r.parentSessionId === "") throw new Error("无效的引用来源")
   if (typeof r.sourceMessageId !== "string" || r.sourceMessageId === "") throw new Error("无效的引用来源")
   if (!Number.isSafeInteger(r.sourceSeq) || (r.sourceSeq ?? -1) < 0) throw new Error("无效的引用来源")
+  if (r.sourceTurn !== undefined && (!Number.isSafeInteger(r.sourceTurn) || r.sourceTurn < 1)) throw new Error("无效的引用来源")
   if (r.sourceKind !== "selection" && r.sourceKind !== "turn") throw new Error("无效的引用来源")
   if (typeof r.quote !== "string" || r.quote.length > 4000) throw new Error("无效的引用来源")
   if (r.textOffset !== undefined && (!Number.isSafeInteger(r.textOffset) || r.textOffset < 0)) throw new Error("无效的引用位置")
@@ -25,6 +28,7 @@ export function parseStudyReference(value: unknown): StudyReference {
     parentSessionId: r.parentSessionId,
     sourceMessageId: r.sourceMessageId,
     sourceSeq: r.sourceSeq as number,
+    ...(r.sourceTurn === undefined ? {} : { sourceTurn: r.sourceTurn }),
     sourceKind: r.sourceKind,
     quote: r.quote,
     ...(r.textOffset === undefined ? {} : { textOffset: r.textOffset }),

@@ -6,8 +6,10 @@ import type { InputTriggerServiceContract } from "@deepseek-ai/dsh-client-ui-inp
 import type {} from "@deepseek-ai/dsh-client-ui-workspace/client"
 import { ReferenceChip } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import { inputActionsFor } from "./input-bridge.tsx"
+import { createSourceHighlighter, installSourceHighlightCss, sourceRange } from "./source-highlight.ts"
 import { parseStudyReference, studyReferenceLabel, studyReferenceWire, studyReferenceQuestion, type StudyReference } from "../core/references.ts"
 import type { BuddyShared } from "./buddy/BuddyPage.tsx"
+import { studyApi } from "./api.ts"
 
 /** Reference source name shared by the user-text rule, the trigger source, and chips. */
 export const STUDY_REF_SOURCE = "study-reference"
@@ -37,46 +39,19 @@ export function captureReference(input: {
   sessionId: string
   messageId: string
   sourceSeq: number
+  sourceTurn?: number
   quote: string
+  textOffset?: number
 }): StudyReference {
   return {
     parentSessionId: input.sessionId,
     sourceMessageId: input.messageId,
     sourceSeq: input.sourceSeq,
+    ...(input.sourceTurn === undefined ? {} : { sourceTurn: input.sourceTurn }),
     sourceKind: "selection",
     quote: input.quote,
+    ...(input.textOffset === undefined ? {} : { textOffset: input.textOffset }),
   }
-}
-
-/** Highlight a set of DOM rows briefly (turn flash). */
-function flashRows(rows: readonly HTMLElement[]): void {
-  for (const row of rows) {
-    row.scrollIntoView({ block: "center", behavior: "smooth" })
-    row.animate([{ backgroundColor: "color-mix(in srgb, var(--dsw-alias-border-selected) 35%, transparent)" }, { backgroundColor: "transparent" }], { duration: 1800 })
-  }
-}
-
-/** Reveal the source turn or quoted passage in the main conversation (same page: opens its panel). */
-export async function revealStudySource(ctx: Context, reference: StudyReference, targetSessionId?: string): Promise<void> {
-  const rootSession = rootSessionOf(ctx, targetSessionId ?? reference.parentSessionId)
-  const uiWorkspace = ctx.get("uiWorkspace") as { openSession?: (target: string) => void } | undefined
-  uiWorkspace?.openSession?.(rootSession)
-  await new Promise<void>(resolve => setTimeout(resolve, 300))
-  const surface = [...document.querySelectorAll<HTMLElement>("[data-conversation-session]")]
-    .find(el => el.dataset.conversationSession === rootSession || el.closest("[data-chat-turn]") === null)
-  const scope: ParentNode = surface ?? document
-  const quote = reference.quote.trim()
-  const assistantRows = [...scope.querySelectorAll<HTMLElement>("[data-chat-flow-kind=\"assistant\"], [data-chat-flow-kind=\"assistant-step\"]")]
-  let hit: HTMLElement | undefined
-  if (reference.sourceKind === "selection" && quote !== "") {
-    hit = assistantRows.find(row => (row.innerText ?? "").replace(/\s+/g, " ").includes(quote.replace(/\s+/g, " ")))
-  }
-  if (hit === undefined) {
-    const turnRows = [...scope.querySelectorAll<HTMLElement>(`[data-chat-turn="${String(reference.sourceSeq)}"]`)]
-    hit = turnRows[0]
-  }
-  if (hit === undefined) hit = assistantRows[assistantRows.length - 1]
-  if (hit !== undefined) flashRows([hit])
 }
 
 /** Resolve the main (non-side) session id from the session list snapshot. */
@@ -96,8 +71,125 @@ export function rootSessionOf(ctx: Context, sessionId: string): string {
   return sessionId
 }
 
+/** Rows of one turn rendered by the main conversation surface (never the embedded study chat). */
+function turnRows(anchor: HTMLElement): HTMLElement[] {
+  const turn = anchor.dataset.chatTurn
+  if (turn === undefined || turn === "") return [anchor]
+  const surface = anchor.closest<HTMLElement>("[data-conversation-session]") ?? document
+  return [...surface.querySelectorAll<HTMLElement>(`[data-chat-turn="${turn}"]`)]
+    .filter(row => row.closest("[data-study-embedded]") === null
+      && row.parentElement?.closest<HTMLElement>("[data-chat-turn]")?.dataset.chatTurn !== turn)
+}
+
+/** Find the rendered assistant row that owns one durable message (via registered sources). */
+function rowForMessage(ctx: Context, reference: StudyReference, surface: ParentNode, shared?: BuddyShared): HTMLElement | undefined {
+  const rows = [...surface.querySelectorAll<HTMLElement>('[data-chat-flow-kind="assistant"], [data-chat-flow-kind="assistant-step"]')]
+    .filter(row => row.closest("[data-study-embedded]") === null)
+  if (shared !== undefined) {
+    const hit = rows.find(row => {
+      const resolved = shared.assistantSources.resolve(row)
+      return resolved !== undefined && resolved.source.messageId === reference.sourceMessageId
+    })
+    if (hit !== undefined) return hit
+  }
+  void ctx
+  return undefined
+}
+
+/** Locate the rendered row + highlight for one reference; resolves after highlight or timeout. */
+async function revealInSurface(ctx: Context, reference: StudyReference, sessionId: string, shared?: BuddyShared): Promise<boolean> {
+  const highlighter = createSourceHighlighter()
+  highlighter.clear()
+  const deadline = Date.now() + 10000
+  return await new Promise<boolean>(resolve => {
+    let timer: ReturnType<typeof setTimeout>
+    const observer = new MutationObserver(locate)
+    let settled = false
+    const finish = (ok: boolean): void => {
+      if (settled) return
+      settled = true
+      observer.disconnect()
+      clearTimeout(timer)
+      resolve(ok)
+    }
+    function locate(): void {
+      const surfaces = [...document.querySelectorAll<HTMLElement>("[data-conversation-session]")]
+      const surface = surfaces.find(el => el.dataset.conversationSession === sessionId && el.closest("[data-study-embedded]") === null) ?? document
+      const row = rowForMessage(ctx, reference, surface, shared)
+      if (reference.sourceKind === "selection") {
+        // Prefer the registered assistant source; fall back to the source turn's rendered rows
+        // (anchor-derived references carry no durable messageId yet).
+        const candidates = row !== undefined
+          ? [row]
+          : [...surface.querySelectorAll<HTMLElement>(`[data-chat-turn="${String(reference.sourceTurn ?? 1)}"]`)]
+            .filter(el => el.closest("[data-study-embedded]") === null
+              && (el.dataset.chatFlowKind === "assistant" || el.dataset.chatFlowKind === "assistant-step"))
+        let matched = false
+        for (const candidate of candidates) {
+          const range = sourceRange(candidate, reference.quote, reference.textOffset)
+          if (range === undefined) continue
+          highlighter.selection(range, candidate)
+          matched = true
+          break
+        }
+        if (!matched) return
+        finish(true)
+        return
+      }
+      const anchors = [...surface.querySelectorAll<HTMLElement>(`[data-chat-turn="${String(reference.sourceTurn ?? 1)}"]`)]
+        .filter(el => el.closest("[data-study-embedded]") === null)
+      const anchor = anchors.find(el => el.dataset.chatFlowKind === "user") ?? anchors[0]
+      if (anchor === undefined) return
+      highlighter.turn(turnRows(anchor))
+      finish(true)
+    }
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-chat-turn", "data-chat-flow-kind"] })
+    timer = setTimeout(() => finish(false), Math.max(0, deadline - Date.now()))
+    locate()
+  })
+}
+
+/** Reveal the source passage/turn of one reference: main conversation, or the side node's embedded chat. */
+export async function revealStudySource(ctx: Context, reference: StudyReference, shared?: BuddyShared): Promise<void> {
+  const sourceSession = reference.parentSessionId
+  const rootSession = rootSessionOf(ctx, sourceSession)
+  if (sourceSession !== rootSession) {
+    // The source lives in a side-question node rendered only inside the Buddy panel.
+    const ref = await readTreeNodeForSession(ctx, sourceSession, rootSession)
+    if (ref !== undefined && shared !== undefined) {
+      shared.ctx.sidebarRight.openTabIn(rootSession as never, "study-buddy")
+      shared.sideAskTarget.focusNode(ref.nodeId)
+      shared.revision.bump()
+      await new Promise<void>(resolve => setTimeout(resolve, 400))
+      const ok = await revealInSurface(ctx, reference, sourceSession, shared)
+      if (!ok) shared.toast.show("未能定位到来源选文，请打开该侧问查看")
+      return
+    }
+  }
+  const uiWorkspace = ctx.get("uiWorkspace") as { openSession?: (target: string) => void } | undefined
+  uiWorkspace?.openSession?.(rootSession)
+  await new Promise<void>(resolve => setTimeout(resolve, 300))
+  const ok = await revealInSurface(ctx, reference, rootSession, shared)
+  if (!ok) {
+    if (shared !== undefined) shared.toast.show(reference.sourceKind === "selection" ? "无法在来源消息中唯一定位这段选文" : "来源回合未显示，请重试")
+  }
+}
+
+/** Find a tree node whose session is the given side session (best effort via the HTTP tree API). */
+async function readTreeNodeForSession(ctx: Context, sideSessionId: string, rootSessionId: string): Promise<{ nodeId: string } | undefined> {
+  try {
+    const tree = await studyApi.readTree(rootSessionId)
+    const node = tree.tree.nodes.find(item => item.sessionId === sideSessionId)
+    return node === undefined ? undefined : { nodeId: node.id }
+  } catch {
+    void ctx
+    return undefined
+  }
+}
+
 /** Register the reference user-text rule, chip renderer, and input-trigger codec. */
 export function registerStudyReferences(ctx: Context, shared: BuddyShared): () => void {
+  const disposeCss = installSourceHighlightCss()
   const rule = ctx.uiConversation.userText.register(studyReferenceRule)
   const chip = ctx.slots.inject("conversation.user.text.node", () => ctx.slots.register({
     name: "conversation.user.text.node",
@@ -105,7 +197,7 @@ export function registerStudyReferences(ctx: Context, shared: BuddyShared): () =
   }, function StudyReferenceChip({ node, interactive }: UserTextNodeProps<typeof STUDY_REF_SOURCE>) {
     const data = node.data
     return <ReferenceChip appearance="session" label={studyReferenceLabel(data)} title={data.quote || "回到来源回合"}
-      {...(interactive ? { onActivate: () => { void revealStudySource(ctx, data) } } : {})} />
+      {...(interactive ? { onActivate: () => { void revealStudySource(ctx, data, shared) } } : {})} />
   }))
   const triggers = ctx.get("inputTriggers") as InputTriggerServiceContract | undefined
   const disposeTrigger = triggers?.registerSource({
@@ -119,12 +211,11 @@ export function registerStudyReferences(ctx: Context, shared: BuddyShared): () =
       serialize: async (ref, signal) => { void signal; return studyReferenceWire(parseStudyReference(JSON.parse(ref)), "") },
     },
     openReference: (_session, ref) => {
-      try { void revealStudySource(ctx, parseStudyReference(JSON.parse(ref.ref))) } catch { return false }
+      try { void revealStudySource(ctx, parseStudyReference(JSON.parse(ref.ref)), shared) } catch { return false }
       return true
     },
   })
-  void shared
-  return () => { rule(); chip(); disposeTrigger?.() }
+  return () => { disposeCss(); rule(); chip(); disposeTrigger?.() }
 }
 
 export { studyReferenceQuestion }

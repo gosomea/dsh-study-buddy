@@ -48,7 +48,7 @@ export function ChatView({ tree, sessionId, shared, activeNodeId, openNode, Sess
 
   // A reference appended from the main conversation lands in this node's composer.
   useEffect(() => {
-    return shared.pendingReference.subscribe(() => {
+    const apply = (): void => {
       const pending = shared.pendingReference.getSnapshot()
       if (pending === undefined || pending.nodeId !== id) return
       shared.pendingReference.clear()
@@ -56,7 +56,9 @@ export function ChatView({ tree, sessionId, shared, activeNodeId, openNode, Sess
       void insertReferenceForSession(shared.ctx, String(session.sessionId), pending.reference).catch((reason: unknown) => {
         shared.toast.show(reason instanceof Error ? reason.message : String(reason))
       })
-    })
+    }
+    apply()
+    return shared.pendingReference.subscribe(apply)
   }, [shared, id, session])
 
   // A prompt requested by “用 AI 整理” lands in this node's composer (editable, never auto-sent).

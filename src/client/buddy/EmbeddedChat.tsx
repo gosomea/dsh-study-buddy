@@ -4,10 +4,7 @@ import type { Context } from "@deepseek-ai/cordis"
 import type { SessionId } from "@deepseek-ai/dsh-session/types"
 import type { SessionReference, ISessions } from "@deepseek-ai/dsh-api-session-controller/client"
 import type { SessionProviderComponent, PropsRenderSlots, PropsRenderFactories } from "@deepseek-ai/dsh-client-ui-slots/client"
-import type { InputActions } from "@deepseek-ai/dsh-client-ui-conversation/client"
 import type { StudyReference } from "../../core/references.ts"
-import { studyReferenceLabel } from "../../core/references.ts"
-import { STUDY_REF_SOURCE } from "../references.tsx"
 
 interface EmbeddedChatProps {
   ctx: Context
@@ -15,11 +12,13 @@ interface EmbeddedChatProps {
   foldInherited: boolean
   /** Structural reference (selection or turn) seeded into the node composer on creation. */
   reference?: StudyReference | undefined
+  /** Optional plain prompt to pre-fill after the reference (AI organize). */
+  prompt?: string | undefined
   SessionProvider: SessionProviderComponent
   renderSlot: PropsRenderSlots<"study-buddy.conversation">["renderSlot"]
 }
 
-export function EmbeddedChat({ ctx, sessionId, foldInherited, reference, SessionProvider, renderSlot }: EmbeddedChatProps) {
+export function EmbeddedChat({ ctx, sessionId, foldInherited, reference, prompt, SessionProvider, renderSlot }: EmbeddedChatProps) {
   const [sessionRef, setSessionRef] = useState<SessionReference | undefined>()
   const [error, setError] = useState<string | undefined>()
 
@@ -46,24 +45,15 @@ export function EmbeddedChat({ ctx, sessionId, foldInherited, reference, Session
 
   if (error !== undefined) return <div className="sb-center" role="alert">{error}</div>
   if (sessionRef === undefined) return <div className="sb-center">加载侧问…</div>
-  return <SessionProvider session={sessionRef}>{renderSlot("study-buddy.conversation", { reference })}</SessionProvider>
+  return <SessionProvider session={sessionRef}>{renderSlot("study-buddy.conversation", { reference, prompt })}</SessionProvider>
 }
 
 /** The study-buddy.conversation child-slot occupant: render the native embedded conversation. */
-export function BuddyConversation({ renderFactorySlot, reference, inputActions, sessionId }: PropsRenderFactories & { reference?: StudyReference; inputActions?: InputActions; sessionId?: string }) {
+export function BuddyConversation({ renderFactorySlot, reference, prompt, sessionId }: PropsRenderFactories & { reference?: StudyReference; prompt?: string; sessionId?: string }) {
   const ignoreWorkspacePick = (): Promise<void> => Promise.resolve()
-  const seeded = useRef(false)
-  useEffect(() => {
-    if (seeded.current || reference === undefined) return
-    if (inputActions === undefined) return
-    seeded.current = true
-    const label = studyReferenceLabel(reference)
-    // The seeded quote is delivered through the node anchor already; the reference chip is visual context.
-    if (reference.quote !== "") inputActions.insertQuote(reference.quote, { label: label.slice(0, 40), title: "来自父会话的引用", body: reference.quote })
-    inputActions.persistDraft()
-    void sessionId
-    void STUDY_REF_SOURCE
-  }, [reference, inputActions, sessionId])
+  void reference
+  void prompt
+  void sessionId
   return <>{renderFactorySlot("conversation.content",
     { variant: "embedded", phase: "active", hero: false, onWorkspaceSelected: ignoreWorkspacePick },
     { slots: { views: BuddyChatView } })}</>

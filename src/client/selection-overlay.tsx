@@ -3,11 +3,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Button, MenuSurface } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import type { PropsRuntime } from "@deepseek-ai/dsh-client-ui-slots/client"
 import type { BuddyShared } from "./buddy/BuddyPage.tsx"
+import { assistantSelectionRow } from "./assistant-sources.ts"
+import { captureSourceSelection } from "./source-highlight.ts"
 import { createSideAskForSelection } from "./ask/selection-actions.tsx"
+import type { StudyReference } from "../core/references.ts"
 
 interface Picked {
-  quote: string
-  sessionId: string
+  reference: StudyReference
   left: number
   top: number
   bottom: number
@@ -27,18 +29,26 @@ export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> 
     const capture = (): void => {
       const selection = window.getSelection()
       if (selection === null || selection.isCollapsed || selection.rangeCount === 0) return
+      const row = assistantSelectionRow(selection)
+      if (row === undefined) return
       const range = selection.getRangeAt(0)
-      const start = range.startContainer.nodeType === Node.ELEMENT_NODE ? range.startContainer as Element : range.startContainer.parentElement
-      const row = start?.closest<HTMLElement>("[data-chat-flow-kind=\"assistant\"], [data-chat-flow-kind=\"assistant-step\"]")
-      if (row === null || row === undefined || !row.contains(range.endContainer)) return
-      if (row.closest("[data-study-embedded]") !== null) return
+      const captured = captureSourceSelection(row, range)
+      if (captured === undefined || captured.quote.length > 4000) return
+      const resolved = shared.assistantSources.resolve(row)
       const surface = row.closest<HTMLElement>("[data-conversation-session]")
-      const sessionId = surface?.dataset.conversationSession
+      const sessionId = resolved?.sessionId ?? surface?.dataset.conversationSession
       if (sessionId === undefined) return
-      const quote = selection.toString().trim()
-      if (quote === "" || quote.length > 4000) return
       const rect = range.getBoundingClientRect()
-      setMenu({ quote, sessionId, left: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom })
+      const reference: StudyReference = {
+        parentSessionId: sessionId,
+        sourceMessageId: resolved?.source.messageId ?? "selection",
+        sourceSeq: resolved?.source.sourceSeq ?? Number(row.dataset.chatTurn ?? 0),
+        ...(row.dataset.chatTurn !== undefined && Number(row.dataset.chatTurn) >= 1 ? { sourceTurn: Number(row.dataset.chatTurn) } : {}),
+        sourceKind: "selection",
+        quote: captured.quote,
+        textOffset: captured.sourceOffset,
+      }
+      setMenu({ reference, left: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom })
     }
     const schedule = (event?: Event): void => {
       if (typeof PointerEvent !== "undefined" && event instanceof PointerEvent && !event.isPrimary) return
@@ -70,7 +80,7 @@ export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> 
       window.removeEventListener("resize", clearOnViewportChange)
       window.removeEventListener("keydown", clearOnEscape)
     }
-  }, [])
+  }, [shared])
 
   const active = shared.sideAskTarget.getActiveNode()
   const menuHeight = MENU_PADDING * 2 + ROW_HEIGHT * (active === undefined ? 2 : 3)
@@ -92,7 +102,7 @@ export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> 
   const run = async (action: "new" | "append" | "main"): Promise<void> => {
     const picked = menu
     close()
-    try { await createSideAskForSelection(shared, picked.sessionId, picked.quote, action) }
+    try { await createSideAskForSelection(shared, picked.reference, action) }
     catch (error: unknown) { shared.toast.show(error instanceof Error ? error.message : String(error)) }
   }
   const itemStyle = { width: "100%", height: ROW_HEIGHT, minHeight: ROW_HEIGHT, padding: "4px 10px", justifyContent: "flex-start", textAlign: "left" as const, fontSize: 13, lineHeight: "18px" }

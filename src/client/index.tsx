@@ -12,6 +12,7 @@ import { BuddyConversation } from "./buddy/EmbeddedChat.tsx"
 import { SideAskAction } from "./ask/SideAskActions.tsx"
 import { IconAsk } from "./icons.tsx"
 import { createRevisionStore, createToastStore, createSideAskTargetStore, createPendingReferenceStore, createPendingPromptStore } from "./store.ts"
+import { createAssistantSourceRegistry } from "./assistant-sources.ts"
 import { registerStudyReferences } from "./references.tsx"
 import { InputBridge } from "./input-bridge.tsx"
 import { ToastOverlay } from "./toast-overlay.tsx"
@@ -41,7 +42,8 @@ export function apply(ctx: Context): void {
   const sideAskTarget = createSideAskTargetStore()
   const pendingReference = createPendingReferenceStore()
   const requestDraftPrompt = createPendingPromptStore()
-  const shared: BuddyShared = { ctx, revision, toast, sideAskTarget, pendingReference, requestDraftPrompt }
+  const assistantSources = createAssistantSourceRegistry()
+  const shared: BuddyShared = { ctx, revision, toast, sideAskTarget, pendingReference, requestDraftPrompt, assistantSources }
 
   ctx.effect(() => registerStudyReferences(ctx, shared), "study-buddy: references")
 

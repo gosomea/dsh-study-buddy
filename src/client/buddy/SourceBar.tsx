@@ -14,10 +14,11 @@ export function SourceBar({ node, tree, shared }: { node: StudyNodeView; tree: S
       parentSessionId: String(parentSession),
       sourceMessageId: "anchor-" + String(node.anchor.seq),
       sourceSeq: node.anchor.seq,
+      sourceTurn: node.anchor.turn,
       sourceKind: node.anchor.kind === "quote" ? "selection" : "turn",
       quote: node.anchor.quote ?? "",
     }
-    void revealStudySource(shared.ctx, ref, String(parentSession))
+    void revealStudySource(shared.ctx, ref, shared)
   }
   return (
     <div className="sb-source" aria-label="侧问上下文范围">

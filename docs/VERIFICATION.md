@@ -120,3 +120,20 @@
 - **3098 真实验证**：在组织节点里让模型依次调用 `study_read_settings`、`study_read_tree`、`study_read_template`、`study_update_settings`（改 organizePrompt 再改回）、`study_generate_note`；session 日志可见全部 tool/call；设置文件往返后与原值一致（organizePrompt 恢复、presetPrompt 380 字保留）。`study_read_tree` 返回的 corpus 含主线 1 轮 + 3 张有效追问卡（其中同批 organize 节点 2 张），确认能看到全部追问。
 - 单测：新增 `tests/unit/main-session.test.ts`（3 测试：主会话自身、嵌套 side 链条、会话不存在回退），总 9 文件 39 测试通过。
 
+
+### 选文引用精确跳回高亮（对齐 dsh-sidecar-conversation，2026-12-18）
+
+- **根因**：新建侧问节点时 composer 里的「选文 · …」是原生 insertQuote 生成的引用文本（quote），不是结构化 reference chip；点击后整行闪一下（flashRows），并非精确选文。且捕获选文没有 textOffset，sourceSeq 用的是主会话最新轮（不准）。
+- **对齐 sidecar 的实现**：
+  - 新增 src/client/source-highlight.ts（移植 sidecar 的 renderedText/captureSourceSelection/sourceRange/createSourceHighlighter）：文本投影忽略按钮/隐藏节点/空白；选中时记录 textOffset；跳回时用 CSS Highlights（::highlight(study-buddy-reference)）精确高亮选文段，不支持时退回几何 overlay；整回合引用改为行闪烁。样式通过 head 注入（不依赖 BuddyPage 的 BUDDY_CSS）。
+  - 新增 src/client/assistant-sources.ts：assistant-actions 组件把每条消息的 durable messageId/seq 和 resolverFromSnapshot（按 data-chat-flow-key/data-chat-node-key 查 Chat snapshot）注册到 shared 注册表；选文 overlay 用 assistantSelectionRow + captureSourceSelection 拿到真实 messageId/sourceSeq/sourceTurn/textOffset。
+  - StudyReference 增加 sourceTurn；selection-actions 的「新建/追加/引用到主会话」都用同一份精确 reference；新建节点 anchor 的 seq 改为来源消息 seq。
+  - **种子改为结构化 reference**：新建节点的 composer 不再 insertQuote，改由 pendingReference → insertReferenceForSession 插入 study-reference chip（点击触发 openReference → revealStudySource）。
+  - revealStudySource 重写：sourceKind='selection' 时用 sourceRange(row, quote, textOffset) 定位（先按注册表 messageId 找行，回退按 sourceTurn 的 assistant 行）；turn 时整回合行高亮；来源在侧问节点时打开 Buddy 并定位该节点后在嵌入 Chat 中高亮；找不到时 toast。
+- **3098 真实验证**（Playwright+Edge）：
+  - 主会话选文「详细追问」→ 新节点 composer 出现 data-composer-chip="study-reference" 的 reference chip（不是 quote）。
+  - 点击该 chip → CSS.highlights.get('study-buddy-reference').size === 1，高亮范围仅选中的那段文字（截图确认，主会话区域内），不是整行。
+  - 侧问节点来源条「Fork 自第 N 轮 ↗」→ 精确高亮来源选文（高亮在点击后 300ms 内出现，size=1）。
+- **测试**：新增 tests/client/source-highlight.test.tsx（jsdom：投影忽略按钮/空白、按 textOffset 解析 range、重复文本无 offset 拒绝、选区捕获带 offset），总 10 文件 42 测试通过；tsc 0 错误；build 通过。
+- **限制**：仅 CSS Highlights 路径自动化验证（Chromium/Edge 支持）；Firefox/Safari 走几何 overlay 未单独测；3 秒后高亮自动消失（与 sidecar 一致）。
+

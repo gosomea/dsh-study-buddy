@@ -37,6 +37,8 @@ export interface BuddyShared {
     set(value: import("../store.ts").PendingPrompt): void
     clear(): void
   }
+  /** Durable assistant-message sources by rendered Chat row (for precise selection references). */
+  assistantSources: import("../assistant-sources.ts").AssistantSourceRegistry
 }
 
 export type BuddyViewId = "chat" | "tree" | "notes" | "settings"
@@ -83,6 +85,8 @@ export function BuddyPage(props: PropsRuntime<"sidebar.right.pane.tab"> & PropsR
       if (target !== undefined) {
         setUi(prev => ({ ...prev, activeView: "chat", activeNodeId: target.nodeId }))
         shared.sideAskTarget.markActive(target.nodeId)
+        // Carry the structured source reference into the new node's composer.
+        if (target.reference !== undefined) shared.pendingReference.set({ nodeId: target.nodeId, sessionId: "", reference: target.reference })
         shared.sideAskTarget.clear()
       }
     }
