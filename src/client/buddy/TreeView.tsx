@@ -10,9 +10,10 @@ import { studyApi } from "../api.ts"
 import { Button, Tooltip } from "@deepseek-ai/dsh-client-ui-primitives/client"
 
 /** Hide draft (not-yet-asked) nodes from the tree so an empty side-ask never shows a node.
- * The AI organizer node is kept visible because the user explicitly asked for it. */
+ * This includes the AI organizer node created by “用 AI 整理”: it lives in the chat view until
+ * its first prompt is actually sent, then appears in the tree like any other side question. */
 function visibleTree(tree: StudyTreeView): StudyTreeView["tree"] {
-  const draftIds = new Set(Object.values(tree.nodes).filter(n => n.status === "draft" && n.kind !== "organize").map(n => n.id))
+  const draftIds = new Set(Object.values(tree.nodes).filter(n => n.status === "draft").map(n => n.id))
   if (draftIds.size === 0) return tree.tree
   return { ...tree.tree, nodes: tree.tree.nodes.filter(n => !draftIds.has(n.id)) }
 }

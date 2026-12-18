@@ -137,3 +137,8 @@
 - **测试**：新增 tests/client/source-highlight.test.tsx（jsdom：投影忽略按钮/空白、按 textOffset 解析 range、重复文本无 offset 拒绝、选区捕获带 offset），总 10 文件 42 测试通过；tsc 0 错误；build 通过。
 - **限制**：仅 CSS Highlights 路径自动化验证（Chromium/Edge 支持）；Firefox/Safari 走几何 overlay 未单独测；3 秒后高亮自动消失（与 sidecar 一致）。
 
+
+### 草稿 organizer 节点不在会话树显示（2026-12-18）
+
+- 用户反馈「AI 整理笔记（空的、还没发送的）出现在会话树不合理」。修复：`TreeView.visibleTree` 恢复为隐藏**所有** `status === "draft"` 节点（之前为了 organize 节点保留了 `kind === "organize"` 例外）。organizer 节点在发送前只在“侧问”视图里存在，首次发送后 `deriveStatus` 变为 running/done 才出现在树中。
+- 3098 实测：点「用 AI 整理」→ 侧问视图预填 prompt；切到会话树，没有待提问的 organizer 卡片（仍有 4 个已完成节点 + 主线节点）。
