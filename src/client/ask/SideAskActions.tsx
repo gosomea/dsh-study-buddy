@@ -1,14 +1,12 @@
-/** Side-ask entry actions on native Chat: assistant-actions and selection-actions. */
-import { useRef, useState } from "react"
+/** Side-ask entry actions on native Chat: the per-turn assistant action menu. */
+import { useState } from "react"
 import type { PropsRuntime } from "@deepseek-ai/dsh-client-ui-slots/client"
 import type { ISessions } from "@deepseek-ai/dsh-api-session-controller/client"
 import type { SessionId } from "@deepseek-ai/dsh-session/types"
-import { Menu } from "@deepseek-ai/dsh-client-ui-primitives/client"
+import { IconNewChatOutlineMedium, Menu, Tooltip } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import type { BuddyShared } from "../buddy/BuddyPage.tsx"
 import { studyApi } from "../api.ts"
-import { IconAsk } from "../icons.tsx"
-import { captureReference, insertReferenceForSession, STUDY_REF_SOURCE } from "../references.tsx"
-import { studyReferenceLabel, studyReferenceWire } from "../../core/references.ts"
+import { captureReference } from "../references.tsx"
 
 /** Resolve the current main (non-side) session id from the session list snapshot. */
 function rootSessionOf(ctx: BuddyShared["ctx"], sessionId: string): string {
@@ -136,13 +134,6 @@ async function appendToActiveNode(input: AskContext, anchor: { turn: number; seq
   return true
 }
 
-/** Insert a reference chip back into the main conversation composer. */
-async function addToMain(shared: BuddyShared, reference: import("../../core/references.ts").StudyReference, currentSessionId: string): Promise<void> {
-  const rootSession = rootSessionOf(shared.ctx, currentSessionId)
-  await insertReferenceForSession(shared.ctx, rootSession, reference)
-  shared.toast.show("已把引用插入主会话输入框", "success")
-}
-
 export function SideAskAction(props: PropsRuntime<"conversation.chat.assistant-actions"> & { shared: BuddyShared }) {
   const { shared } = props
   const sessionId = String(props.sessionId)
@@ -158,9 +149,20 @@ export function SideAskAction(props: PropsRuntime<"conversation.chat.assistant-a
     } catch (error: unknown) { shared.toast.show(error instanceof Error ? error.message : String(error)) }
   }
   const trigger = (
-    <button className="sb-iconbtn" title="侧问" aria-label="侧问" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}>
-      <IconAsk size={14} />
-    </button>
+    <Tooltip label="侧问这个回合" side="bottom">
+      <button
+        type="button"
+        aria-label="侧问这个回合"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        // Match the native action row's icon button: 28px, transparent, tertiary glyph.
+        style={{ display: "inline-flex", width: 28, height: 28, alignItems: "center", justifyContent: "center", padding: 6, border: 0, borderRadius: 28, color: "var(--dsw-alias-label-tertiary)", background: "transparent", cursor: "pointer" }}
+        onPointerDown={event => { event.stopPropagation() }}
+        onClick={event => { event.stopPropagation(); setOpen(value => !value) }}
+      >
+        <IconNewChatOutlineMedium />
+      </button>
+    </Tooltip>
   )
   return <Menu open={open} anchor={trigger} items={[
     ...(active === undefined ? [] : [{ id: "append", label: "追加到当前侧问" }]),
@@ -168,45 +170,4 @@ export function SideAskAction(props: PropsRuntime<"conversation.chat.assistant-a
   ]} onClose={() => setOpen(false)} onSelect={(id) => { void run(id === "append" ? "append" : "new") }} compact side="top" portal />
 }
 
-export function SelectionAskAction(props: PropsRuntime<"conversation.chat.selection-actions"> & { shared: BuddyShared }) {
-  const { shared } = props
-  const sessionId = String(props.sessionId)
-  const [open, setOpen] = useState(false)
-  const anchorRef = useRef<HTMLButtonElement | null>(null)
-  const frozenQuote = useRef<string>("")
-  const active = shared.sideAskTarget.getActiveNode()
-  const doAsk = async (action: "new" | "append" | "main"): Promise<void> => {
-    setOpen(false)
-    const quote = (frozenQuote.current || props.readText() || "").trim()
-    if (quote === "") { shared.toast.show("未读取到选文，请重新选择后再试"); return }
-    try {
-      const input: AskContext = { shared, currentSessionId: sessionId, anchor: undefined, quote, messageId: undefined }
-      if (action === "append") {
-        const ok = await appendToActiveNode(input, undefined)
-        if (ok) { props.clearSelection(); props.dismiss() }
-      } else if (action === "main") {
-        const ref = captureReference({ sessionId, messageId: "selection", sourceSeq: 0, quote })
-        await addToMain(shared, ref, sessionId)
-      } else {
-        await createSideAsk(input, undefined)
-        props.clearSelection(); props.dismiss()
-      }
-    } catch (error: unknown) { shared.toast.show(error instanceof Error ? error.message : String(error)) }
-  }
-  const trigger = (
-    <button ref={anchorRef} className="sb-path-item" style={{ border: "1px solid var(--dsw-alias-border-l2)", borderRadius: "var(--dsw-radius-full)", padding: "2px 10px", fontSize: 12, lineHeight: 1.6 }} title="详细追问" aria-label="详细追问" aria-haspopup="menu" aria-expanded={open} onClick={() => {
-      // Freeze the selection before the menu takes focus; the native bar may clear it on blur.
-      frozenQuote.current = (props.readText() ?? "").trim()
-      setOpen(v => !v)
-    }}>
-      详细追问
-    </button>
-  )
-  return <Menu open={open} anchor={trigger} items={[
-    ...(active === undefined ? [] : [{ id: "append", label: "追加到当前侧问" }]),
-    { id: "new", label: "新建侧问节点" },
-    { id: "main", label: "引用到主会话" },
-  ]} onClose={() => setOpen(false)} onSelect={(id) => { void doAsk(id === "append" ? "append" : id === "main" ? "main" : "new") }} compact side="top" portal anchorRef={anchorRef} />
-}
 
-export { studyReferenceLabel, studyReferenceWire, STUDY_REF_SOURCE }

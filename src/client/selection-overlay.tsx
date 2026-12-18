@@ -1,6 +1,6 @@
-/** SelectionOverlay: our own selection menu in shell.overlay (the native message-quotes pill unmounts us on outside click). */
+/** SelectionOverlay: self-managed selection menu in shell.overlay, styled like the native message-quotes pill. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { MenuSurface } from "@deepseek-ai/dsh-client-ui-primitives/client"
+import { Button, MenuSurface } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import type { PropsRuntime } from "@deepseek-ai/dsh-client-ui-slots/client"
 import type { BuddyShared } from "./buddy/BuddyPage.tsx"
 import { createSideAskForSelection } from "./ask/selection-actions.tsx"
@@ -12,6 +12,10 @@ interface Picked {
   top: number
   bottom: number
 }
+
+/** Height of one menu row (matches the native compact menu geometry). */
+const ROW_HEIGHT = 28
+const MENU_PADDING = 4
 
 export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> & { shared: BuddyShared }) {
   const [menu, setMenu] = useState<Picked | undefined>()
@@ -48,10 +52,13 @@ export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> 
       clear()
     }
     const clearOnEscape = (event: KeyboardEvent): void => { if (event.key === "Escape") clear() }
+    const clearOnViewportChange = (): void => clear()
     document.addEventListener("pointerdown", pointerStarted)
     document.addEventListener("pointerup", schedule, true)
     document.addEventListener("mouseup", schedule, true)
     document.addEventListener("selectionchange", schedule)
+    window.addEventListener("wheel", clearOnViewportChange, { capture: true, passive: true })
+    window.addEventListener("resize", clearOnViewportChange)
     window.addEventListener("keydown", clearOnEscape)
     return () => {
       window.cancelAnimationFrame(frame)
@@ -59,41 +66,45 @@ export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> 
       document.removeEventListener("pointerup", schedule, true)
       document.removeEventListener("mouseup", schedule, true)
       document.removeEventListener("selectionchange", schedule)
+      window.removeEventListener("wheel", clearOnViewportChange, true)
+      window.removeEventListener("resize", clearOnViewportChange)
       window.removeEventListener("keydown", clearOnEscape)
     }
   }, [])
 
+  const active = shared.sideAskTarget.getActiveNode()
+  const menuHeight = MENU_PADDING * 2 + ROW_HEIGHT * (active === undefined ? 2 : 3)
+
   useLayoutEffect(() => {
     const el = ref.current
     if (menu === undefined || el === null) return
-    const { width, height } = el.getBoundingClientRect()
+    const width = el.getBoundingClientRect().width
     const margin = 12
     const below = menu.bottom + 8
-    const above = menu.top - height - 8
-    const top = below + height <= window.innerHeight - margin ? below : above >= margin ? above : Math.max(margin, Math.min(below, window.innerHeight - height - margin))
+    const above = menu.top - menuHeight - 8
+    const top = below + menuHeight <= window.innerHeight - margin ? below : above >= margin ? above : Math.max(margin, Math.min(below, window.innerHeight - menuHeight - margin))
     el.style.left = `${Math.max(margin, Math.min(menu.left - width / 2, window.innerWidth - width - margin))}px`
     el.style.top = `${top}px`
-  }, [menu])
+  }, [menu, menuHeight])
 
   if (menu === undefined) return null
   const close = (): void => { window.getSelection()?.removeAllRanges(); setMenu(undefined) }
-  const active = shared.sideAskTarget.getActiveNode()
   const run = async (action: "new" | "append" | "main"): Promise<void> => {
     const picked = menu
     close()
     try { await createSideAskForSelection(shared, picked.sessionId, picked.quote, action) }
     catch (error: unknown) { shared.toast.show(error instanceof Error ? error.message : String(error)) }
   }
+  const itemStyle = { width: "100%", height: ROW_HEIGHT, minHeight: ROW_HEIGHT, padding: "4px 10px", justifyContent: "flex-start", textAlign: "left" as const, fontSize: 13, lineHeight: "18px" }
   return (
-    <div ref={ref} style={{ position: "fixed", zIndex: 90, pointerEvents: "auto" }}>
-      <MenuSurface compact role="group" aria-label="追问选文" data-study-selection-menu="" style={{ position: "fixed" }}
-        onPointerDownCapture={(event) => { event.preventDefault(); event.stopPropagation() }}>
-        {active !== undefined && (
-          <button type="button" role="menuitem" className="sb-menu-item" onClick={() => { void run("append") }}>追加到当前侧问</button>
-        )}
-        <button type="button" role="menuitem" className="sb-menu-item" onClick={() => { void run("new") }}>详细追问</button>
-        <button type="button" role="menuitem" className="sb-menu-item" onClick={() => { void run("main") }}>引用到主会话</button>
-      </MenuSurface>
-    </div>
+    <MenuSurface compact role="group" aria-label="追问选文" ref={ref} data-study-selection-menu=""
+      style={{ position: "fixed", zIndex: 2147483647, display: "flex", flexDirection: "column", width: 208, maxWidth: "calc(100vw - 24px)", boxSizing: "border-box", padding: MENU_PADDING, pointerEvents: "auto", userSelect: "none", border: 0, boxShadow: "var(--dsw-elevation-panel)" }}
+      onPointerDownCapture={(event) => { event.preventDefault(); event.stopPropagation() }}>
+      {active !== undefined && (
+        <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("append") }}>追加到当前侧问</Button>
+      )}
+      <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("new") }}>详细追问</Button>
+      <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("main") }}>引用到主会话</Button>
+    </MenuSurface>
   )
 }

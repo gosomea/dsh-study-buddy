@@ -43,6 +43,4 @@ export const BUDDY_CSS = `
 .sb-field-hint{font-size:12px;color:var(--dsw-alias-label-tertiary)}
 .sb-md{font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
 .sb-tag{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:var(--dsw-radius-full);font-size:11px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}
-.sb-menu-item{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 10px;border-radius:var(--dsw-radius-sm);font-size:13px;color:var(--dsw-alias-label-primary);cursor:pointer;white-space:nowrap}
-.sb-menu-item:hover{background:var(--dsw-alias-interactive-bg-hover)}
 `

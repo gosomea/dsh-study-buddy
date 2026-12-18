@@ -91,6 +91,7 @@ export function apply(ctx: Context): void {
   ctx.slots.inject("conversation.chat.assistant-actions", () => ctx.slots.register({
     name: "conversation.chat.assistant-actions",
     id: "study-buddy-side-ask",
+    order: 20,
     locale: "study-buddy",
   }, (props) => <SideAskAction {...props} shared={shared} />))
 

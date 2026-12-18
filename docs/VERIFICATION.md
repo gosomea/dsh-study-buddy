@@ -53,6 +53,10 @@
 - **引用进输入框**：`insertReferenceForSession` 用 `ctx.conversation.input.for(binding.ctx).insertReference(...)` + `InputActions.captureInsertion()/persistDraft()` + `input.focus()`；通过 `conversation.input.dock` 槽位的 `InputBridge` 按 sessionId 记录 `InputActions`。
 - **已真实验证**：① 选中主会话回答文字 → 弹出菜单；② 点“引用到主会话” → 主会话 composer 出现蓝色引用芯片「选文 · Cube 单元…」+ toast；③ 点“详细追问” → 新建节点并自动切到侧问子视图（来源条“Fork 自第 1 轮 ↗”、路径条、引用 chip）；④ 在右侧选中节点后再次选文 → 菜单出现“追加到当前侧问”，点击后节点 composer 出现引用芯片 + toast。
 - **UI 优化**：页签改原生 `SegmentedTabs`；节点卡片改 `StateDot`/`Tag`；工具条/节点条/设置/笔记改用 `Button`/`Checkbox`/`Input`；来源条改为可点击“Fork 自第 N 轮 ↗”跳回来源轮次；新增原生 `Toast`（shell.overlay）；树自动滚到当前节点。
+- **对齐原生 DSH Web（2026-12-18）**：
+  - 选文菜单原用自绘 `.sb-menu-item`，但 `BUDDY_CSS` 只在 BuddyPage 挂载时才注入，主会话中样式丢失，显示为浏览器默认方框按钮。改为在 overlay 内联样式 + 原生 `Button size="sm" variant="ghost"`（对齐 sidecar `SelectionOverlay`）：`MenuSurface compact`、宽 208px、内边距 4px、阴影 `--dsw-elevation-panel`、`z-index: 2147483647`、行高 28px/字号 13px，含 wheel/resize 关闭。实测计算样式：width 208px、padding 4px、borderRadius 12px、boxShadow 为原生 elevation、btn height 28px / border 0 / bg transparent。
+  - 回答操作行的“侧问”触发按钮原为自定义 `.sb-iconbtn`（22px、带框）。改为原生 `IconNewChatOutlineMedium` + `Tooltip`（“侧问这个回合”）+ 28×28 透明无边框、`--dsw-alias-label-tertiary`、`border-radius: 28px`、`stopPropagation`，`assistant-actions` 注册顺序设为 `order: 20`（与 sidecar 一致）。实测尺寸 28×28、无边框、透明背景，tooltip/菜单正常。
+  - 深色模式（`colorScheme: dark`）下选文菜单文字 `rgb(249,250,251)`、表面走原生 MenuSurface token，无字面色。
 - **待改进**：选文“引用到主会话”的 `sourceSeq` 目前取主会话最新轮的 seq（非选文所在轮的精确 seq）；`study_generate_note` 的 `mode` 等参数未在 UI 暴露。
 
 ### 未验证 / 已知限制
