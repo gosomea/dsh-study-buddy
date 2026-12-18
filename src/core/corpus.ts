@@ -10,6 +10,11 @@ export interface CorpusEvent {
 
 interface TextBlock { type?: string; text?: string }
 
+/** Plain text of one message event's content (ignores non-text blocks). */
+export function messageTextOf(event: CorpusEvent): string {
+  return textOf(messageContent(event))
+}
+
 function textOf(content: unknown): string {
   if (typeof content === "string") return content
   if (!Array.isArray(content)) return ""

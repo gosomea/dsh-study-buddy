@@ -51,7 +51,6 @@ export async function createSideAskForSelection(shared: BuddyShared, reference: 
     parentNodeId,
     anchor: { kind: "quote", turn: rowTurnOf(reference), seq: reference.sourceSeq, quote: reference.quote },
     requestKey: `ask-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    title: reference.quote.slice(0, 60),
   })
   shared.ctx.sidebarRight.openTabIn(rootSession as never, "study-buddy")
   shared.sideAskTarget.set(created.node.id, reference)

@@ -165,3 +165,15 @@
 - 单测：`tests/unit/study-preset.test.ts`（校验标准行与中文 persona）、`tests/unit/settings.test.ts` 与 `tests/unit/preset-prompt.test.ts` 加迁移用例；总计 14 文件 57 测试通过；tsc 0 错误；build 通过。
 - 3098 真实验证（Playwright + Edge）：在“笔记”页点“用 AI 整理”新开 organizer 节点并发送“请只回复：ok”；session 日志 `session-fbf14335…` 的 `request/header` 工具数 32 → 39，**removed = []**，added 恰为 7 个 `study_*` 工具；`system/message` 含中文 persona 与中文 Study 提示词；UI 里“工具已更新”只显示新增、不显示“移除”。
 - 迁移：3098 工作区 `.study/settings.json` 里旧的英文 `presetPrompt` 在读取时返回新中文默认（未改写文件）；用户改过的提示词保持不变。
+
+### 会话树与侧问七项体验修复（D23，2026-12-18）
+
+- 本地检查：`pnpm check` 0 错误；`pnpm test` 19 文件 89 测试通过（新增 time/node-title/titles/selection-menu/viewport 单测）；`pnpm build` 通过。
+- 树视口（3098，Playwright + Edge，1440×900）：`.sb-tree-canvas` computed `matrix(0.6, 0, 0, 0.6, 24, 104.6)`，普通滚轮 `wheel(0,120)` 后 `translate` 的 y 59→179 等比例平移有效；点“缩小”连续 12 次停在 `60%`（最小 0.6）；“放大”到 60%+；节点卡片拖拽一次产生 offset `{x:100,y:66.67}`、左侧 x 990→1050，“恢复默认布局”后 offsets 清空、卡片回 x 990、视口重新 fit。
+- 会话树卡片：11→33 个节点时 fit 自动落到最小 60%，全部卡片时间（`MM-DD HH:mm` 或当天 `HH:mm`）可见，organize 卡片 `data-organize=true`、边框 `rgb(245,158,11)`、带“笔记”Tag；工具栏含“恢复默认布局”。旧节点的“第 N 轮的侧问”标题已在树上消失（`legacyRound=0`），旧的选文片段 `node.title` 按合成标题识别后显示自身 `session/title`（如“1. 昇腾全系显卡 各个 卡 和 Nvdia 的对比是如何”）。
+- 节点管理移到树：卡片操作菜单项为 `重命名/取消收入/删除节点`；重命名把 `node.title` 与显示标题改为“验证改名节点”并同步 `session/title`（`source.kind=user`），取消收入后 `included:false`，恢复原值成功；根节点无操作菜单；Chat 不再有 `.sb-nodebar`。
+- 原生标题生成：新节点初始 display 为“侧问”；在侧问 composer 发送“一句话说明 HBM 为什么卡住昇腾的产能”后，树节点显示模型标题“HBM为何制约昇腾产能”，其 session 日志新增 `session/title {title:"HBM为何制约昇腾产能",source:{kind:"user"}}`（位于继承切点之后）。
+- Chat 顶部两行：`.sb-source` 高 31px、`.sb-path` 高 32px，来源条不再出现“暂无新增回合”，路径条单行（`昇腾显卡供不应求原因 › … › 怎么调度？ › 一句话辨析NPU与GPU  ‹ 2/2 ›`）。
+- 侧问内选文菜单：真实拖选 embedded 助手行得到 `["追加到当前侧问","新建侧边追问"]`（无“引用到主会话”）；主会话助手行拖选得到 `["追加到当前侧问","新建侧边追问","引用到主会话"]`。
+- 全屏深级追问：四级/五级节点打开全屏后，前序回合 `data-actions-reveal=hover` 的 action 行 opacity 强制为 1、最后回合为 `always/opacity 1`；点击前序回合“侧问这个回合”出现 `["追加到当前侧问","从此回合新建侧问"]`，选择后节点数 35→36，新节点深度 5、anchor `{kind:"turn",turn:10,seq:113}`；全程无 console/pageerror。
+- 说明：以上均为 3098 隔离宿主实测；树里现有数据是之前的测试节点，故未对旧数据做手动清理。

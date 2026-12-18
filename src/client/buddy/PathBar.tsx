@@ -33,7 +33,7 @@ export function PathBar({ tree, activeNodeId, openNode }: {
         )
       })}
       {siblings.length > 1 && (
-        <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 2 }}>
+        <span className="sb-path-siblings">
           <button className="sb-iconbtn" disabled={prev === undefined} onClick={() => prev !== undefined && openNode(prev.id)}>‹</button>
           <span style={{ fontSize: 11, color: "var(--dsw-alias-label-tertiary)" }}>{index + 1}/{siblings.length}</span>
           <button className="sb-iconbtn" disabled={next === undefined} onClick={() => next !== undefined && openNode(next.id)}>›</button>

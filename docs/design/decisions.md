@@ -183,3 +183,19 @@ StudyTree、笔记版本元数据、模板存工作区 `.study/`（相对路径�
   - 该文件是官方 standard 的拷贝，升级 DSH 时需按 `packages/bundle/web-app/presets/standard.patch.yml` 同步（README 说明）。
   - **默认 Study 提示词改简体中文**：`DEFAULT_STUDY_PROMPT` 改为中文学习伴侣说明，并明确“先 `study_read_tree` 读整树，再 `study_generate_note` 生成笔记”。旧英文默认逐字匹配时自动迁移到新默认（`LEGACY_STUDY_PROMPT`）；用户改过的提示词保留。
 - 测试：`tests/unit/settings.test.ts`、`tests/unit/preset-prompt.test.ts` 更新 + 迁移用例；新增 `tests/unit/study-preset.test.ts` 校验 Study preset 含全部标准行与中文 persona。
+
+### D23. 会话树与侧问的七项体验修复（2026-12-18）
+
+用户反馈（附截图）：会话树卡片缺时间、右上角缩放/适应/居中按钮与拖拽视口看似失效、节点多时树看不全也无法下滑、节点标题还是选文片段或“第 N 轮的侧问”、笔记节点无特殊色、侧问 Chat 顶部占太多行且节点管理在底部、侧问内选文菜单有“引用到主会话”、三级节点全屏时看不到“侧问这个回合”按钮。
+
+- **树画布真正应用视口**：`.sb-tree-canvas` 内联 `transform: translate(x,y) scale(scale)`，缩放/适应/居中/平移才生效。普通滚轮水平/垂直平移画布（`preventDefault`），Ctrl/⌘+滚轮与 ± 缩放；`MIN_SCALE` 从 0.25 提到 0.6（“稍微缩小但别太小”），`MAX_SCALE` 2。卡片与间距略缩：`NODE_WIDTH 232→208`、`NODE_HEIGHT 108→96`、`COL_GAP 72→56`、`ROW_GAP 24→16`、`PADDING 32→24`。
+- **首次自动适应 + 恢复默认布局**：没有本地存储视口时，首次布局后自动适应窗口；工具栏新增“恢复默认布局”，清空手动节点偏移（默认排序即按 `createdAt` 的自动布局）并重新适应窗口。节点拖拽只保存偏移、不改父子关系。
+- **卡片标注时间**：节点卡片 meta 行显示 `createdAt`（当天 `HH:mm`，当年 `MM-DD HH:mm`，跨年 `YYYY-MM-DD`），`title` 给出完整本地时间。
+- **笔记节点特殊色**：`kind:'organize'`（或旧数据标题为“AI 整理笔记”）卡片带 `data-organize="true"`，用 `--dsw-alias-state-warn-*` token 的琥珀边框/淡底色 + “笔记”Tag；当前/根节点选中态仍保留选中边框。
+- **节点管理移到会话树**：卡片操作菜单（重命名 / 收入或取消收入笔记 / 删除）承接原 Chat 底部 `.sb-nodebar` 的重命名、收入、删除；根节点不提供操作；删除仍保留底层会话，删除当前节点后退回根。Chat 不再渲染底部节点条。
+- **节点标题走 DSH 原生会话标题**：创建节点时不再写死“第 N 轮的侧问”或引文片段；`nodeView.displayTitle` 优先级为 `node.title`（手动/整理）> 自身会话的 `session/title`（只取继承切点之后、且忽略旧合成标题与指向继承前缀的 fallback）> 自身首个人类提问 > 兜底“侧问/主会话”。节点首个自身 human prompt 到达后，Host 监听 `session/event`，用 DSH `ctx.llm`（purpose `study-title`）生成简短标题并通过 `ctx.get('sessionTitle').rename` 写入 DSH 原生 `session/title`（`source.kind:'user'` 钉住；`rename` 要求 live session，Host 通过 `ctx.get('sessions').get` 取到）；树内重命名同步原生标题。**不用 `sessionTitle.refresh`**：它的 `collectSessionTitleMessages` 不跳过 fork 继承前缀，会把父会话首问当成本节点标题来源。标题生成失败不影响主流程。
+- **侧问 Chat 顶部固定两行**：第一行来源（Fork/落后/引用 chip/running，单行 `nowrap` 省略），第二行路径条（单行、各级超长省略、兄弟 `‹ n/m ›`）；移除“暂无新增回合”文案；来源条与路径条 `flex-wrap:nowrap; overflow:hidden; min-width:0`。
+- **侧问内选文菜单收敛**：在 embedded 侧问会话里选文时隐藏“引用到主会话”，主会话保留；菜单高度按实际项数（是否可追加、是否主会话）计算。不改动主会话选文菜单的原有能力。
+- **全屏与深级追问**：侧问 embedded Chat 内前序回合的 action 行强制可见（`[data-conversation-variant="embedded"] [data-actions-reveal="hover"] [data-clock="end"]{opacity:1}`，`data-clock` 是原生 action 行的语义属性，不用哈希类名），不再依赖 hover 才出现“侧问这个回合”；最后回合原本始终可见。全屏时前序/最后回合按钮均可点并成功创建更深节点（已实测四级、五级）；`useMessageTurn`/`findAssistantSource` 继续从 snapshot 的 `finalNode` 解析锚点。
+- **节点标题同步**：树内手动重命名调用 `updateNode({title})` 时，若节点会话在 live store 中会同步 `sessionTitle.rename`；生成/重命名仅写 `session/title`，不改动 `node.title`（旧节点遗留的自动片段标题按合成标题识别并忽略）。
+- 测试：布局常量/视口纯函数单测、时间格式化单测、标题提取纯函数单测、选文菜单项纯函数单测；3098 隔离宿主真实断言与截图记录在 `docs/VERIFICATION.md`。

@@ -32,11 +32,11 @@ export interface NodeOffset {
   y: number
 }
 
-export const NODE_WIDTH = 232
-export const NODE_HEIGHT = 108
-export const COL_GAP = 72
-export const ROW_GAP = 24
-const PADDING = 32
+export const NODE_WIDTH = 208
+export const NODE_HEIGHT = 96
+export const COL_GAP = 56
+export const ROW_GAP = 16
+export const PADDING = 24
 
 interface Cursor { y: number }
 

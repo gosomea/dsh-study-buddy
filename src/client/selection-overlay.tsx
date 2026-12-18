@@ -7,15 +7,17 @@ import { assistantSelectionRow } from "./assistant-sources.ts"
 import { captureSourceSelection } from "./source-highlight.ts"
 import { createSideAskForSelection } from "./ask/selection-actions.tsx"
 import type { StudyReference } from "../core/references.ts"
+import { selectionMenuHeight, selectionMenuItems } from "./selection-menu.ts"
 
 interface Picked {
   reference: StudyReference
   left: number
   top: number
   bottom: number
+  /** Selection came from the embedded side-question chat (no cite-to-main action). */
+  embedded: boolean
 }
 
-/** Height of one menu row (matches the native compact menu geometry). */
 const ROW_HEIGHT = 28
 const MENU_PADDING = 4
 
@@ -38,6 +40,7 @@ export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> 
       const surface = row.closest<HTMLElement>("[data-conversation-session]")
       const sessionId = resolved?.sessionId ?? surface?.dataset.conversationSession
       if (sessionId === undefined) return
+      const embedded = surface?.dataset.conversationVariant === "embedded"
       const rect = range.getBoundingClientRect()
       const reference: StudyReference = {
         parentSessionId: sessionId,
@@ -48,7 +51,7 @@ export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> 
         quote: captured.quote,
         textOffset: captured.sourceOffset,
       }
-      setMenu({ reference, left: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom })
+      setMenu({ reference, left: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom, embedded })
     }
     const schedule = (event?: Event): void => {
       if (typeof PointerEvent !== "undefined" && event instanceof PointerEvent && !event.isPrimary) return
@@ -83,7 +86,9 @@ export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> 
   }, [shared])
 
   const active = useSyncExternalStore(shared.sideAskTarget.subscribeActive, shared.sideAskTarget.getActiveNode)
-  const menuHeight = MENU_PADDING * 2 + ROW_HEIGHT * (active === undefined ? 2 : 3)
+  const embedded = menu?.embedded === true
+  const items = selectionMenuItems({ hasActiveSideAsk: active !== undefined, embedded })
+  const menuHeight = selectionMenuHeight(items.length)
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -110,11 +115,15 @@ export function StudySelectionOverlay({ shared }: PropsRuntime<"shell.overlay"> 
     <MenuSurface compact role="group" aria-label="追问选文" ref={ref} data-study-selection-menu=""
       style={{ position: "fixed", zIndex: 2147483647, display: "flex", flexDirection: "column", width: 208, maxWidth: "calc(100vw - 24px)", boxSizing: "border-box", padding: MENU_PADDING, pointerEvents: "auto", userSelect: "none", border: 0, boxShadow: "var(--dsw-elevation-panel)" }}
       onPointerDownCapture={(event) => { event.preventDefault(); event.stopPropagation() }}>
-      {active !== undefined && (
+      {items.includes("append") && (
         <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("append") }}>追加到当前侧问</Button>
       )}
-      <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("new") }}>新建侧边追问</Button>
-      <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("main") }}>引用到主会话</Button>
+      {items.includes("new") && (
+        <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("new") }}>新建侧边追问</Button>
+      )}
+      {items.includes("main") && (
+        <Button size="sm" variant="ghost" style={itemStyle} onClick={() => { void run("main") }}>引用到主会话</Button>
+      )}
     </MenuSurface>
   )
 }

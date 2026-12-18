@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { Context } from "@deepseek-ai/cordis"
+import type { Session, SessionEvent } from "@deepseek-ai/dsh-session"
 import type { StudyBuddyConfig } from "../config.ts"
 import type {
   CreateNodeRequest, StudyAnchor, StudyCorpus, StudyNode, StudyNodeView,
@@ -10,7 +11,10 @@ import type {
   StudyTemplateFile,
 } from "../contract/types.ts"
 import { buildCorpus, deriveStatus, extractQaPairs, extractTurns } from "../core/corpus.ts"
-import type { ExtractedTurn } from "../core/corpus.ts"
+import type { CorpusEvent, ExtractedTurn } from "../core/corpus.ts"
+import { needsGeneratedTitle, resolveNodeTitle } from "../core/node-title.ts"
+import { studyReferenceQuestion } from "../core/references.ts"
+import { generateNodeTitle, isOwnHumanPrompt } from "./titles.ts"
 import { renderAgentSource, renderDirect } from "../core/note.ts"
 import { StudyStore } from "../core/store.ts"
 import { childrenOf, findNode, preOrder, subtreeIds } from "../core/tree.ts"
@@ -32,6 +36,10 @@ export class StudyServiceError extends Error {
 export class StudyService {
   private readonly stores = new Map<string, StudyStore>()
   private readonly writeQueues = new Map<string, Promise<unknown>>()
+  /** Nodes whose model title generation was already attempted for one node revision. */
+  private readonly titleAttempts = new Set<string>()
+  /** Nodes with a title generation call in flight. */
+  private readonly titleInFlight = new Set<string>()
 
   constructor(
     private readonly ctx: Context,
@@ -89,7 +97,7 @@ export class StudyService {
     const childCount = childrenOf(tree, node.id).length
     const isRoot = node.id === tree.rootNodeId
     let status: StudyNodeView["status"] = "draft"
-    let displayTitle = node.title ?? ""
+    let displayTitle = ""
     let lastAnswerExcerpt: string | undefined
     let lagCount: number | undefined
     const exists = isRoot ? true : await sessionExists(this.ctx, node.sessionId)
@@ -104,10 +112,9 @@ export class StudyService {
         if (last !== undefined && last.answer !== "") {
           lastAnswerExcerpt = last.answer.split("\n").find(line => line.trim() !== "")?.slice(0, 140)
         }
-        if (displayTitle === "") {
-          const sessionTitle = await readSessionTitle(this.ctx, node.sessionId)
-          displayTitle = sessionTitle !== node.sessionId ? sessionTitle : (qa[0]?.question ?? "").slice(0, 60)
-        }
+        const firstQuestion = studyReferenceQuestion(qa[0]?.question ?? "")
+        displayTitle = resolveNodeTitle({ node, events, firstQuestion, isRoot })
+        if (!isRoot) this.queueTitleGeneration(node, events)
         if (!isRoot && node.anchor !== undefined) {
           const parent = findNode(tree, node.parentNodeId ?? "")
           if (parent !== undefined) {
@@ -134,6 +141,69 @@ export class StudyService {
     }
   }
 
+  /** React to a live session event: generate a node title once its own first question arrives. */
+  onSessionEvent(session: Session, event: SessionEvent): void {
+    if (!isOwnHumanPrompt(session, event)) return
+    if (session.header.origin !== "side") return
+    void this.handleOwnPrompt(session).catch((error: unknown) => {
+      this.ctx.logger.warn(`study-buddy: handling own prompt for "${String(session.id)}" failed: ${String(error)}`)
+    })
+  }
+
+  private async handleOwnPrompt(session: Session): Promise<void> {
+    const mainSessionId = await this.mainOf(String(session.id))
+    const { tree } = await this.readTree(mainSessionId)
+    const node = tree.nodes.find(item => String(item.sessionId) === String(session.id))
+    if (node === undefined) return
+    const events = await readSessionEvents(this.ctx, node.sessionId)
+    this.queueTitleGeneration(node, events)
+  }
+
+  /** Resolve the live Session object for a node session, when it is currently in the store. */
+  private liveSession(sessionId: StudyNode["sessionId"]): Session | undefined {
+    const sessions = this.ctx.get("sessions") as { get?: (id: string) => Session | undefined } | undefined
+    return sessions?.get?.(sessionId as never)
+  }
+
+  /** Rename a live node session through DSH's native sessionTitle service (best effort). */
+  private renameLiveSession(sessionId: StudyNode["sessionId"], title: string): void {
+    const session = this.liveSession(sessionId)
+    if (session === undefined) return
+    const titles = this.ctx.get("sessionTitle") as { rename?: (target: Session, next: string) => unknown } | undefined
+    try { titles?.rename?.(session, title) } catch (error: unknown) {
+      this.ctx.logger.warn(`study-buddy: renaming session "${sessionId}" failed: ${String(error)}`)
+    }
+  }
+
+  /** Ask the model for a short title once per node revision, then write it as the native session title. */
+  private queueTitleGeneration(node: StudyNode, events: readonly CorpusEvent[]): void {
+    if (node.kind === "organize" || this.titleInFlight.has(node.id)) return
+    const qa = extractQaPairs(events)
+    const rawQuestion = qa[0]?.question ?? ""
+    if (rawQuestion === "") return
+    const firstQuestion = studyReferenceQuestion(rawQuestion)
+    if (!needsGeneratedTitle({ node, events, firstQuestion, isRoot: false })) return
+    const session = this.liveSession(node.sessionId)
+    if (session === undefined) return
+    const key = `${node.id}:${node.updatedAt}`
+    if (this.titleAttempts.has(key)) return
+    this.titleAttempts.add(key)
+    this.titleInFlight.add(node.id)
+    const answer = qa[0]?.answer ?? ""
+    void generateNodeTitle(this.ctx, session, { question: firstQuestion, ...(answer === "" ? {} : { answer }) })
+      .then(title => {
+        if (title === undefined) return
+        const titles = this.ctx.get("sessionTitle") as { rename?: (target: Session, next: string) => unknown } | undefined
+        try { titles?.rename?.(session, title) } catch (error: unknown) {
+          this.ctx.logger.warn(`study-buddy: writing generated title for "${node.id}" failed: ${String(error)}`)
+        }
+      })
+      .catch((error: unknown) => {
+        this.ctx.logger.warn(`study-buddy: generating title for "${node.id}" failed: ${String(error)}`)
+      })
+      .finally(() => { this.titleInFlight.delete(node.id) })
+  }
+
   /** Create a child node by forking its parent at the anchor. Idempotent by requestKey. */
   async createNode(sessionId: string, request: CreateNodeRequest): Promise<StudyNode> {
     const mainSessionId = await this.mainOf(sessionId)
@@ -145,13 +215,16 @@ export class StudyService {
       const parent = findNode(tree, request.parentNodeId)
       if (parent === undefined) throw new StudyServiceError(`parent node "${request.parentNodeId}" not found`, 404)
       validateAnchor(request.anchor)
-      const title = request.title?.trim() || request.anchor.quote?.slice(0, 60) || `第 ${request.anchor.turn} 轮的侧问`
+      // Only explicit user/organizer titles are pinned now; ordinary side questions get a
+      // model-generated DSH session title after their own first prompt.
+      const title = request.title?.trim() || undefined
       const child = await forkNestedSideSession(this.ctx, {
         parentSessionId: String(parent.sessionId),
         atSeq: request.anchor.seq,
-        title,
+        ...(title === undefined ? {} : { title }),
         ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
       })
+
       const now = new Date().toISOString()
       const node: StudyNode = {
         id: `node_${randomUUID()}`,
@@ -159,7 +232,7 @@ export class StudyService {
         parentNodeId: parent.id,
         anchor: request.anchor,
         requestKey: request.requestKey,
-        ...(request.title === undefined ? {} : { title: request.title }),
+        ...(title === undefined ? {} : { title }),
         ...(request.kind === undefined ? {} : { kind: request.kind }),
         included: true,
         createdAt: now,
@@ -184,6 +257,7 @@ export class StudyService {
       node.updatedAt = new Date().toISOString()
       tree.updatedAt = node.updatedAt
       await this.store(workspace).saveTree(tree)
+      if (patch.title !== undefined && patch.title.trim() !== "") this.renameLiveSession(node.sessionId, patch.title)
       return node
     })
   }
@@ -245,11 +319,11 @@ export class StudyService {
       if (qa.length === 0) continue
       // “AI 整理笔记” nodes are note-generation meta conversations, not learning material.
       if ((node.kind ?? (node.title === "AI 整理笔记" ? "organize" : undefined)) === "organize") continue
-      const sessionTitle = await readSessionTitle(this.ctx, node.sessionId)
+      const title = resolveNodeTitle({ node, events: nodeEvents, firstQuestion: studyReferenceQuestion(qa[0]?.question ?? ""), isRoot: false })
       nodes.push({
         nodeId: node.id,
         ...(node.anchor === undefined ? {} : { anchor: node.anchor }),
-        title: node.title ?? (sessionTitle !== node.sessionId ? sessionTitle : qa[0]?.question ?? "侧问"),
+        title,
         included: node.included,
         depth: entry.depth,
         status,

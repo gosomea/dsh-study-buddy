@@ -29,7 +29,6 @@ export function SourceBar({ node, tree, shared }: { node: StudyNodeView; tree: S
       )}
       {node.lagCount !== undefined && node.lagCount > 0 && <span className="sb-source-lag">落后 {node.lagCount} 轮</span>}
       {quote !== undefined && quote !== "" && <span className="sb-tag" title={quote}>引用:{quote.slice(0, 40)}</span>}
-      {node.lagCount === 0 && <span>暂无新增回合</span>}
       {node.status === "running" && <span>进行中</span>}
     </div>
   )

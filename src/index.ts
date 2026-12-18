@@ -35,6 +35,8 @@ export function apply(ctx: Context, config: Partial<Record<keyof StudyBuddyConfi
     return workspaceRootOfSession(ctx, sessionId)
   })
   ctx.effect(() => registerStudyRoutes(ctx.webServer, service), "study-buddy: routes")
+  // Generate a native DSH session title when a side node receives its own first prompt.
+  ctx.effect(() => ctx.on("session/event", (session, event) => { service.onSessionEvent(session, event) }), "study-buddy: node titles")
   // Provide the service to the declaratively-registered Study preset content plugin.
   provideStudyService(service)
   ctx.effect(() => () => { clearStudyService(service) }, "study-buddy: reset service")

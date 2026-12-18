@@ -84,7 +84,8 @@ export async function resolveMainSessionId(ctx: Context, sessionId: string): Pro
 export async function forkNestedSideSession(ctx: Context, input: {
   parentSessionId: string
   atSeq: number
-  title: string
+  /** Explicit node title (organizer); ordinary side questions let DSH title generation fill it later. */
+  title?: string
   /** Agent preset id to force instead of inheriting the parent's composition (e.g. 'study'). */
   agentPreset?: string
 }): Promise<{ sessionId: string }> {
@@ -133,7 +134,7 @@ export async function forkNestedSideSession(ctx: Context, input: {
         agent.inbox.clear()
         if (presets !== undefined && agentPreset !== undefined) await presets.mount(agentCtx, agentPreset)
         const titles = agentCtx.get("sessionTitle")
-        if (titles !== undefined) {
+        if (titles !== undefined && input.title !== undefined && input.title.trim() !== "") {
           try { titles.rename(agent.session, input.title) } catch { /* best effort */ }
         }
       },

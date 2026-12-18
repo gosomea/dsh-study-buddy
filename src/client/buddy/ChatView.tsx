@@ -8,9 +8,6 @@ import { findNode } from "../../core/tree.ts"
 import { EmbeddedChat } from "./EmbeddedChat.tsx"
 import { SourceBar } from "./SourceBar.tsx"
 import { PathBar } from "./PathBar.tsx"
-import { IconTrash } from "../icons.tsx"
-import { Button, Checkbox, Tag } from "@deepseek-ai/dsh-client-ui-primitives/client"
-import { studyApi } from "../api.ts"
 import { insertReferenceForSession } from "../references.tsx"
 import { inputActionsFor } from "../input-bridge.tsx"
 
@@ -73,24 +70,6 @@ export function ChatView({ tree, sessionId, shared, activeNodeId, openNode, Sess
     return shared.requestDraftPrompt.subscribe(apply)
   }, [shared, id, session])
 
-  const onDelete = async (): Promise<void> => {
-    if (!window.confirm("删除该节点及其子树？底层会话保留。")) return
-    await studyApi.deleteNode(sessionId, id)
-    shared.revision.bump()
-    openNode(rootId)
-  }
-  const onToggleIncluded = async (): Promise<void> => {
-    await studyApi.updateNode(sessionId, id, { included: !node.included })
-    shared.revision.bump()
-  }
-  const onRename = async (): Promise<void> => {
-    const next = window.prompt("重命名节点", node.displayTitle)
-    if (next === null) return
-    const title = next.trim()
-    if (title === "") return
-    await studyApi.updateNode(sessionId, id, { title })
-    shared.revision.bump()
-  }
 
   return (
     <div className="sb-chat">
@@ -100,13 +79,6 @@ export function ChatView({ tree, sessionId, shared, activeNodeId, openNode, Sess
         {status === "missing"
           ? <div className="sb-center">会话丢失。可在会话树里移除该节点。</div>
           : session !== undefined && <EmbeddedChat key={id} ctx={shared.ctx} sessionId={session.sessionId} foldInherited SessionProvider={SessionProvider} renderSlot={renderSlot} reference={node.anchor === undefined ? undefined : { parentSessionId: parentSession, sourceMessageId: "anchor-" + String(node.anchor.seq), sourceSeq: node.anchor.seq, sourceKind: node.anchor.kind === "quote" ? "selection" : "turn", quote: node.anchor.quote ?? "" }} />}
-      </div>
-      <div className="sb-nodebar">
-        <span className="sb-nodebar-title" title={node.displayTitle}>{node.displayTitle}</span>
-        <Button size="sm" variant="ghost" icon={<svg width={14} height={14} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.35} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11.3 2.7 13.3 4.7 5.3 12.7 2.7 13.3 3.3 10.7Z" /><path d="M9.3 4.7 11.3 6.7" /></svg>} onClick={() => { void onRename() }} aria-label="重命名节点" title="重命名节点" />
-        <Checkbox checked={node.included} onChange={() => { void onToggleIncluded() }} label="收入笔记" />
-        <div className="sb-spacer" />
-        <Button size="sm" variant="ghost" icon={<IconTrash size={14} />} onClick={() => { void onDelete() }} aria-label="删除节点" title="删除节点" />
       </div>
     </div>
   )

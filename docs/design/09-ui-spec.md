@@ -15,7 +15,7 @@
 | 来源条 | 侧问对话顶部：Fork 自第 N 轮 / 落后 M 轮 / 父会话最新 |
 | 路径条 | 侧问对话顶部：根›…›当前的层级导航 |
 
-非目标：独立主面板、专属会话 tab、自定义左侧栏、项目实体、跨面板连线、拖拽改父、自由缩放树。
+非目标：独立主面板、专属会话 tab、自定义左侧栏、项目实体、跨面板连线、拖拽改父。
 
 ## 1. 布局（全原生容器）
 
@@ -28,7 +28,7 @@
     └─ study-buddy 页签（guide 目录胶囊入口）
         └─ BuddyPage
             ├─ BuddyTabs: [侧问对话][会话树][笔记][设置]（SegmentedTabs）
-            ├─ (侧问对话) ChatView: SourceBar + PathBar + EmbeddedChat + 节点操作
+            ├─ (侧问对话) ChatView: SourceBar + PathBar（固定两行）+ EmbeddedChat
             ├─ (会话树)   TreeView: 工具栏 + TreeCanvas
             ├─ (笔记)     NotesView: 版本/生成/导出
             └─ (设置)     SettingsView: preset prompt/模板/范围/只读/目录
@@ -62,13 +62,13 @@
 | `SelectionAskAction` | `client/ask/SelectionAskAction.tsx` | selection-actions 入口，取 quote |
 | `BuddyPage` | `client/buddy/BuddyPage.tsx` | 功能页根；子视图切换 + 当前节点状态 |
 | `BuddyTabs` | `client/buddy/BuddyTabs.tsx` | 四个子视图的 SegmentedTabs |
-| `ChatView` | `client/buddy/ChatView.tsx` | 侧问对话子视图：SourceBar + PathBar + EmbeddedChat + 节点操作 |
-| `SourceBar` | `client/buddy/SourceBar.tsx` | Fork 自/落后/父会话最新 + 引用 chip |
+| `ChatView` | `client/buddy/ChatView.tsx` | 侧问对话子视图：SourceBar + PathBar（固定两行）+ EmbeddedChat；节点管理已移除 |
+| `SourceBar` | `client/buddy/SourceBar.tsx` | Fork 自/落后 + 引用 chip/进行中（单行省略） |
 | `PathBar` | `client/buddy/PathBar.tsx` | 祖先可点/兄弟下拉/‹n/m›/过长折叠 |
 | `EmbeddedChat` | `client/buddy/EmbeddedChat.tsx` | SessionProvider + conversation.content embedded（retain/fold/预填） |
 | `TreeView` | `client/buddy/TreeView.tsx` | 会话树子视图 + 工具栏 |
 | `TreeCanvas` | `client/tree/TreeCanvas.tsx` | 布局 + SVG 连线 + 节点卡片 |
-| `NodeCard` | `client/tree/NodeCard.tsx` | 节点卡片 |
+| `NodeCard` | `client/tree/NodeCard.tsx` | 节点卡片：标题/摘要/状态/时间/笔记标记/操作菜单 |
 | `layout.ts` | `client/tree/layout.ts` | 纯函数：列深/纵向堆叠/折叠/父居中 |
 | `NotesView` | `client/buddy/NotesView.tsx` | 笔记版本/生成/导出（预览走原生文件预览） |
 | `SettingsView` | `client/buddy/SettingsView.tsx` | 设置子视图（preset prompt/模板/范围/只读/目录） |
@@ -106,7 +106,7 @@ interface StudyNode {
 ```ts
 interface StudyNodeView extends StudyNode {
   status: 'draft'|'running'|'done'|'failed'|'stopped'|'missing'
-  displayTitle: string             // title > DSH 会话标题 > 首问摘要
+  displayTitle: string             // 手动/整理标题 > 自身 DSH 会话标题 > 自身首问摘要 > 兜底
   lastAnswerExcerpt?: string
   childCount: number
   forkSourceTurn?: number          // 来源条用
@@ -118,7 +118,8 @@ interface StudyTreeView { tree: StudyTree; nodes: Record<string, StudyNodeView> 
 ### 4.3 客户端本地（localStorage，key 前缀 `study-buddy.ui.<mainSessionId>`）
 
 ```ts
-{ activeView: 'chat'|'tree'|'notes'|'settings'; activeNodeId?: string; collapsed: string[]; treeScroll?:{left:number;top:number} }
+{ activeView: 'chat'|'tree'|'notes'|'settings'; activeNodeId?: string; collapsed: string[] }
+树视口另存 `study-buddy.tree.<mainSessionId>`：`{ viewport:{x,y,scale}, offsets }`（D23/D20）。节点标题（D23）：手动/整理标题 > 自身 `session/title`（忽略继承前缀与旧合成标题）> 自身首问摘要 > 兜底。
 ```
 
 节点草稿由 DSH 按 `dsh.conversation.<sessionId>` 持久化，插件不另存。
