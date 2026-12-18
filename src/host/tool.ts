@@ -54,7 +54,8 @@ export function registerStudyNoteTool(ctx: Context, service: StudyService): () =
     description:
       "Read the study session tree for the current conversation: the mainline turns plus every side-question node "
       + "with its own Q&A (AI-organize meta nodes and nodes without a question are omitted). "
-      + "Use this before summarizing what the user learned.",
+      + "Cards are in tree pre-order and carry parentNodeId/parentTitle for the tree hierarchy; "
+      + "corpus.warnings explains any truncation. Call this before study_generate_note or summarizing what the user learned.",
     parameters: { type: "object", properties: {} },
     output,
     execute: async (_args: unknown, exec: ToolRunContext) => {
@@ -178,7 +179,8 @@ export function registerStudyNoteTool(ctx: Context, service: StudyService): () =
       + "Pass content with the Markdown you wrote to save it as the note; omit content to render directly from templates "
       + "(mode=direct) or ask the default model once (mode=agent). "
       + "The note content should be a self-contained summary of what was learned: do not add a node inventory/node map, "
-      + "raw node ids, or [[turn:N]]/[[card:ID]] anchor markers.",
+      + "raw node ids, or [[turn:N]]/[[card:ID]] anchor markers. "
+      + "Read the whole tree with study_read_tree first; the returned warnings flag any corpus truncation.",
     parameters: {
       type: "object",
       properties: {

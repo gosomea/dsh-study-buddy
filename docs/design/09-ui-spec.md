@@ -69,7 +69,7 @@
 | `TreeView` | `client/buddy/TreeView.tsx` | 会话树子视图 + 工具栏 |
 | `TreeCanvas` | `client/tree/TreeCanvas.tsx` | 布局 + SVG 连线 + 节点卡片 |
 | `NodeCard` | `client/tree/NodeCard.tsx` | 节点卡片：标题/摘要/状态/时间/笔记标记/操作菜单 |
-| `layout.ts` | `client/tree/layout.ts` | 纯函数：列深/纵向堆叠/折叠/父居中 |
+| `layout.ts` | `client/tree/layout.ts` | 纯函数：列深/纵向堆叠/折叠/父居中；D24 回合行（有子节点的 anchor.turn 分组）与两段连线 |
 | `NotesView` | `client/buddy/NotesView.tsx` | 笔记版本/生成/导出（预览走原生文件预览） |
 | `SettingsView` | `client/buddy/SettingsView.tsx` | 设置子视图（preset prompt/模板/范围/只读/目录） |
 
@@ -108,6 +108,7 @@ interface StudyNodeView extends StudyNode {
   status: 'draft'|'running'|'done'|'failed'|'stopped'|'missing'
   displayTitle: string             // 手动/整理标题 > 自身 DSH 会话标题 > 自身首问摘要 > 兜底
   lastAnswerExcerpt?: string
+  ownTurns?: { turn: number; question: string }[]  // D24：自身回合，供回合行
   childCount: number
   forkSourceTurn?: number          // 来源条用
   lagCount?: number                // 父会话分叉后新增轮数
@@ -194,7 +195,7 @@ spike 验证见 §11；不通过退 D14 路线 B。
 ### 8.2 笔记工具 `study_generate_note`
 
 - `ctx.tools.register(defineTool({ name, description, parameters, output, execute }))`（参考 `tool-session-query`）。
-- 参数 `{ mode?:'direct'|'agent', includeAll?:boolean }`；返回 `{ versionId, notePath, htmlPath, stats }`。
+- 参数 `{ mode?:'direct'|'agent', includeAll?:boolean, content?:string }`；返回 `{ versionId, notePath, htmlPath, stats, warnings? }`。
 - `execute` 复用 `StudyService`：构建 corpus（ownEvents、树前序、收入筛选）→ 渲染 → 写版本目录 → 返回路径。
 - 引导写进 description/参数描述（DSH 约定）。
 
@@ -207,8 +208,8 @@ spike 验证见 §11；不通过退 D14 路线 B。
 ## 9. 笔记生成
 
 - 触发：Buddy 笔记子视图“生成笔记”（direct）/“用 agent 整理”；或 study preset 对话里模型调工具。
-- corpus：根固定收入 + 各 included 节点，树前序；每节点 `ownEvents` 切继承前缀。
-- direct：模板渲染秒出；agent：`ctx.llm` 一次性调用 + 锚点校验 + 模板渲染。
+- corpus（D24）：根固定收入 + 各 included 节点，树前序；每节点 `ownEvents` 切继承前缀；card 带 `parentNodeId`/`parentTitle` 树层级；512 KB 预算截断并给出 `warnings`。
+- direct：模板渲染秒出（顶层追问按 `anchor.turn` 挂主线轮次、嵌套追问按 `parentNodeId` 挂父追问）；agent：`ctx.llm` 一次性调用 + 锚点校验 + 模板渲染；HTML 两路都经 `src/core/markdown.ts` 完整渲染 Markdown、转义原始 HTML。
 - 版本目录 `.study/notes/<mainSessionId>/<versionId>/`：corpus.json/meta.json/note.md/note.html（agent 另 source.md）。
 - 预览/下载用原生文件预览打开生成文件。
 

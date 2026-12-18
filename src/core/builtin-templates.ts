@@ -1,6 +1,8 @@
 /** Built-in note templates copied into a workspace `.study/templates` on first use. */
 
-const DIRECT_MD = `# {{topic}}
+/** Built-in note templates copied into a workspace `.study/templates` on first use. */
+
+export const LEGACY_DIRECT_MD = `# {{topic}}
 
 > 生成方式：直接模板渲染（无 agent） · {{generatedAt}}
 > 主线 {{stats.turnCount}} 轮 · 追问 {{stats.cardCount}} 张 · 约 {{stats.charCount}} 字
@@ -26,7 +28,7 @@ const DIRECT_MD = `# {{topic}}
 {{/each}}
 `
 
-const DIRECT_HTML = `<!doctype html>
+export const LEGACY_DIRECT_HTML = `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -74,6 +76,132 @@ footer { color: #6e7781; font-size: 12px; margin-top: 40px; }
 </html>
 `
 
+export const LEGACY_NOTE_MD = `# {{topic}}
+
+{{{source}}}
+`
+
+export const LEGACY_NOTE_HTML = `<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{topic}}</title>
+<style>:root { color-scheme: light dark; } body { margin: 32px auto; max-width: 860px; padding: 0 24px; font: 16px/1.7 system-ui, "PingFang SC", sans-serif; }</style></head>
+<body><main><h1>{{topic}}</h1>{{{source}}}</main></body></html>
+`
+
+const DIRECT_MD = `# {{topic}}
+
+> 生成方式：直接模板渲染（无 agent） · {{generatedAt}}
+> 主线 {{stats.turnCount}} 轮 · 追问 {{stats.cardCount}} 张 · 约 {{stats.charCount}} 字
+
+{{#*inline "card"}}
+{{mdHeading depth}} 追问：{{title}}
+
+{{#each qa}}
+**Q：{{question}}**
+
+{{{answer}}}
+
+{{/each}}
+{{#each children}}
+{{> card}}
+{{/each}}
+{{/inline}}
+
+{{#each main.turns}}
+## 第 {{turn}} 轮 · {{question}}
+
+{{{answer}}}
+
+{{#each cards}}
+{{> card}}
+{{/each}}
+
+{{/each}}
+{{#if otherCards.length}}
+## 其他追问
+
+{{#each otherCards}}
+{{> card}}
+{{/each}}
+{{/if}}
+`
+
+const DIRECT_HTML = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{topic}}</title>
+<style>
+:root { color-scheme: light dark; --fg:#1f2328; --bg:#fff; --muted:#6e7781; --line:#d0d7de; --panel:#f6f8fa; --accent:#0969da; --code:#eff1f3; }
+@media (prefers-color-scheme: dark) { :root { --fg:#e6edf3; --bg:#0d1117; --muted:#8b949e; --line:#30363d; --panel:#161b22; --accent:#58a6ff; --code:#1f2630; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px auto; max-width: 860px; font: 16px/1.7 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--fg); background: var(--bg); }
+main { padding: 0 24px; }
+h1 { font-size: 26px; margin: 0 0 8px; }
+h2 { font-size: 19px; border-left: 4px solid var(--accent); padding-left: 10px; }
+h3 { font-size: 16px; color: var(--accent); margin: 0 0 8px; }
+h4 { font-size: 15px; color: var(--accent); margin: 12px 0 4px; }
+.meta { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+.turn { margin: 28px 0; }
+.qa q { font-weight: 600; }
+.answer p:first-child, .qa p:first-child { margin-top: 0; }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 12px 0; background: var(--panel); }
+.card .card { background: transparent; margin: 10px 0 4px; border-left: 3px solid var(--accent); border-radius: 6px; }
+.card h4 { margin-top: 10px; }
+.anchor { color: var(--accent); text-decoration: none; }
+blockquote { margin: 12px 0; padding: 2px 12px; border-left: 3px solid var(--line); color: var(--muted); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; background: var(--code); border-radius: 4px; padding: 1px 4px; }
+pre { background: var(--code); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: var(--panel); }
+img { max-width: 100%; }
+ul, ol { padding-left: 24px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+footer { color: var(--muted); font-size: 12px; margin-top: 40px; }
+@media print { body { background: #fff; color: #000; padding: 0; max-width: none; } .card { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+{{#*inline "card"}}
+<article class="card" id="card-{{nodeId}}">
+<h3>{{title}}</h3>
+{{#each qa}}
+<div class="qa"><p><q>{{question}}</q></p>{{{answer}}}</div>
+{{/each}}
+{{#each children}}
+{{> card}}
+{{/each}}
+</article>
+{{/inline}}
+<h1>{{topic}}</h1>
+<div class="meta">直接模板渲染 · {{generatedAt}} · 主线 {{stats.turnCount}} 轮 · 追问 {{stats.cardCount}} 张</div>
+{{#each main.turns}}
+<section class="turn" id="turn-{{turn}}">
+<h2>第 {{turn}} 轮 · {{question}}</h2>
+<div class="answer">{{{answer}}}</div>
+{{#each cards}}
+{{> card}}
+{{/each}}
+</section>
+{{/each}}
+{{#if otherCards.length}}
+<section class="turn" id="other-cards">
+<h2>其他追问</h2>
+{{#each otherCards}}
+{{> card}}
+{{/each}}
+</section>
+{{/if}}
+<footer>由 dsh-study-buddy 生成 · 不含工具调用与推理过程</footer>
+</main>
+</body>
+</html>
+`
+
 const NOTE_MD = `# {{topic}}
 
 {{{source}}}
@@ -81,11 +209,37 @@ const NOTE_MD = `# {{topic}}
 
 const NOTE_HTML = `<!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{topic}}</title>
-<style>:root { color-scheme: light dark; } body { margin: 32px auto; max-width: 860px; padding: 0 24px; font: 16px/1.7 system-ui, "PingFang SC", sans-serif; }</style></head>
-<body><main><h1>{{topic}}</h1>{{{source}}}</main></body></html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{topic}}</title>
+<style>
+:root { color-scheme: light dark; --fg:#1f2328; --bg:#fff; --muted:#6e7781; --line:#d0d7de; --panel:#f6f8fa; --accent:#0969da; --code:#eff1f3; }
+@media (prefers-color-scheme: dark) { :root { --fg:#e6edf3; --bg:#0d1117; --muted:#8b949e; --line:#30363d; --panel:#161b22; --accent:#58a6ff; --code:#1f2630; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px auto; max-width: 860px; font: 16px/1.7 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--fg); background: var(--bg); }
+main { padding: 0 24px; }
+h1 { font-size: 26px; margin: 0 0 16px; }
+h2 { font-size: 21px; border-left: 4px solid var(--accent); padding-left: 10px; margin-top: 28px; }
+h3 { font-size: 17px; margin-top: 22px; }
+a { color: var(--accent); }
+blockquote { margin: 12px 0; padding: 2px 12px; border-left: 3px solid var(--line); color: var(--muted); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; background: var(--code); border-radius: 4px; padding: 1px 4px; }
+pre { background: var(--code); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: var(--panel); }
+img { max-width: 100%; }
+ul, ol { padding-left: 24px; }
+li.task-list-item { list-style: none; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+@media print { body { background: #fff; color: #000; padding: 0; max-width: none; } h2, h3 { break-after: avoid; } pre, table, blockquote { break-inside: avoid; } }
+</style>
+</head>
+<body><main><h1>{{topic}}</h1>{{{source}}}</main></body>
+</html>
 `
-
 const PROMPT_MD = `你是一位严谨的学习笔记整理者。下面是一个学习会话的素材（主线问答与所有追问）。请把学习内容提炼成一份可复习的总结笔记。
 
 要求：

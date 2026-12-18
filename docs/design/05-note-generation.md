@@ -37,14 +37,15 @@ export interface StudyCorpus {
 - 最终回答：一轮里最后一个 `assistant/message` 的文本块，不带工具调用；思考/推理块不要。
 - **继承前缀**：每个 fork 节点用 `ownEvents` 切掉 `session/end-seed{inherited:true}` 之前的事件，只取自己问答。
 - **组织顺序**：根固定收入；其余节点按**树前序遍历**（父先子后、兄弟按创建序），只纳入 included 且非 draft（除非“全部节点”）。
-- 体积：不塞工具日志；超上限（默认 512 KB）截断最旧轮次并提示。
+- 层级（D24）：每个 card 带 `parentNodeId`（最近的在语料中的祖先）与 `parentTitle`；`depth` 为距根深度。
+- 体积（D24）：不塞工具日志；默认上限 512 KB（按不含 `truncated`/`warnings` 的语料 JSON 字符数计），超限依次丢弃最早主线轮次（至少保 1 轮）、从树序末尾丢弃追问（连同子树）、最长文本减半（下限 200 字符）；`corpus.truncated` 记录数量，`corpus.warnings` 给出中文提示并随生成结果/工具/版本 meta 暴露。
 
 ## 3. 无 agent 路径（默认）
 
 - 模板引擎 Handlebars；语法错误给文件名+行列。
 - Host 纯函数 `renderDirect(corpus, templates): { md, html }`。
-- `note.md`：主线轮次顺序，每轮“问题→回答”，节点作为“追问”小节附在对应轮后；引用句 blockquote。
-- `note.html`：单文件、内联 CSS、亮/暗变量、打印样式、无外部请求。
+- `note.md`（D24）：主线轮次顺序，每轮“问题→回答”，顶层追问按 `anchor.turn` 附在对应轮后；嵌套追问按 `parentNodeId` 递归挂在父追问下；对应不到主线轮次的顶层追问归入“其他追问”。
+- `note.html`（D24）：单文件、内联 CSS、亮/暗变量、打印样式、无外部请求；正文 Markdown 经 `src/core/markdown.ts`（marked GFM）完整渲染，原始 HTML 转义、不安全链接只留文字。
 - 收入关闭或 draft 节点不进入。
 
 ## 4. agent 路径（可选）
@@ -52,7 +53,7 @@ export interface StudyCorpus {
 - Host 用 `ctx.get('llm')` + `ctx.get('agentDefaultModel')` 对默认模型发**一次性辅助调用**（`src/host/agent.ts`），不进会话列表。
 - 渲染 `prompt.md` + corpus JSON 作为输入。
 - 输出 `source.md` 只用 Markdown；锚点 `[[turn:N]]`、`[[card:ID]]`；不含 HTML 骨架/工具调用。
-- 校验锚点：未知原样保留并警告；源文本存版本目录后经 `note.md.hbs`/`note.html.hbs` 渲染。
+- 校验锚点：未知原样保留并警告；源文本存版本目录后经 `note.md.hbs`/`note.html.hbs` 渲染（D24：HTML 走完整 Markdown 渲染器，不再只支持标题/粗体/行内代码）。
 
 ## 5. preset 工具路径（study preset 对话内）
 

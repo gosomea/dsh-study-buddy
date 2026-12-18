@@ -10,7 +10,7 @@ import type {
   StudyTree, StudyTreeView, StudyNoteVersionMeta, StudyGenerateNoteResult,
   StudyTemplateFile,
 } from "../contract/types.ts"
-import { buildCorpus, deriveStatus, extractQaPairs, extractTurns } from "../core/corpus.ts"
+import { buildCorpus, deriveStatus, extractOwnTurns, extractQaPairs, extractTurns, truncateCorpus } from "../core/corpus.ts"
 import type { CorpusEvent, ExtractedTurn } from "../core/corpus.ts"
 import { needsGeneratedTitle, resolveNodeTitle } from "../core/node-title.ts"
 import { studyReferenceQuestion } from "../core/references.ts"
@@ -99,6 +99,7 @@ export class StudyService {
     let status: StudyNodeView["status"] = "draft"
     let displayTitle = ""
     let lastAnswerExcerpt: string | undefined
+    let ownTurns: import("../contract/types.ts").StudyNodeTurn[] | undefined
     let lagCount: number | undefined
     const exists = isRoot ? true : await sessionExists(this.ctx, node.sessionId)
     if (!exists) {
@@ -107,6 +108,7 @@ export class StudyService {
       try {
         const events = await readSessionEvents(this.ctx, node.sessionId)
         status = deriveStatus(events)
+        ownTurns = extractOwnTurns(events)
         const qa = extractQaPairs(events)
         const last = qa.at(-1)
         if (last !== undefined && last.answer !== "") {
@@ -135,6 +137,7 @@ export class StudyService {
       status,
       displayTitle,
       ...(lastAnswerExcerpt === undefined ? {} : { lastAnswerExcerpt }),
+      ...(ownTurns === undefined ? {} : { ownTurns }),
       childCount,
       ...(node.anchor === undefined ? {} : { forkSourceTurn: node.anchor.turn }),
       ...(lagCount === undefined ? {} : { lagCount }),
@@ -305,7 +308,7 @@ export class StudyService {
     const events = await readSessionEvents(this.ctx, mainSessionId)
     const turns = extractTurns(events)
     const title = await readSessionTitle(this.ctx, mainSessionId)
-    const nodes: { nodeId: string; anchor?: StudyAnchor; title: string; included: boolean; depth: number; status: import("../contract/types.ts").StudyNodeStatus; qa: { question: string; answer: string }[] }[] = []
+    const nodes: { nodeId: string; parentNodeId?: string; parentTitle?: string; anchor?: StudyAnchor; title: string; included: boolean; depth: number; status: import("../contract/types.ts").StudyNodeStatus; qa: { question: string; answer: string }[] }[] = []
     for (const entry of preOrder(tree)) {
       const node = entry.node
       if (node.id === tree.rootNodeId) continue
@@ -330,7 +333,19 @@ export class StudyService {
         qa,
       })
     }
-    return buildCorpus({ topic: title, mainSessionId, mainTitle: title, turns, nodes })
+    // Attach each card to its nearest ancestor that is itself in the corpus; direct root children attach to the mainline.
+    const titles = new Map(nodes.map(entry => [entry.nodeId, entry.title]))
+    for (const entry of nodes) {
+      let parentId = findNode(tree, entry.nodeId)?.parentNodeId
+      while (parentId !== undefined && parentId !== tree.rootNodeId && !titles.has(parentId)) {
+        parentId = findNode(tree, parentId)?.parentNodeId
+      }
+      if (parentId === undefined || parentId === tree.rootNodeId) continue
+      entry.parentNodeId = parentId
+      const parentTitle = titles.get(parentId)
+      if (parentTitle !== undefined) entry.parentTitle = parentTitle
+    }
+    return truncateCorpus(buildCorpus({ topic: title, mainSessionId, mainTitle: title, turns, nodes }))
   }
 
   /** Generate a new note version directly from templates (no model). */
@@ -342,7 +357,9 @@ export class StudyService {
     const corpus = await this.buildCorpusFor(mainSessionId, mergedOptions)
     const templates = await loadTemplates(join(workspace, settings.templateDir), true)
     const rendered = renderDirect(corpus, templates)
-    return this.writeVersion(workspace, mainSessionId, corpus, "direct", "", rendered, settings.notesDir)
+    const written = await this.writeVersion(workspace, mainSessionId, corpus, "direct", "", rendered, settings.notesDir)
+    const warnings = [...(corpus.warnings ?? []), ...(written.warnings ?? [])]
+    return warnings.length === 0 ? written : { ...written, warnings }
   }
 
   /** Run the optional agent pass and render the result into a new note version. */
@@ -356,7 +373,7 @@ export class StudyService {
     const result = await generateAgentSource(this.ctx, corpus, templates["prompt.md"])
     const rendered = renderAgentSource(result.source, corpus, templates)
     const written = await this.writeVersion(workspace, mainSessionId, corpus, "agent", result.source, rendered, settings.notesDir)
-    return { ...written, warnings: result.warnings }
+    return { ...written, warnings: [...(corpus.warnings ?? []), ...result.warnings, ...(written.warnings ?? [])] }
   }
 
   private async writeVersion(
@@ -380,6 +397,8 @@ export class StudyService {
       createdAt: new Date().toISOString(),
       includedCards: corpus.cards.filter(card => card.included).map(card => card.nodeId),
       stats: corpus.stats,
+      ...(corpus.warnings === undefined ? {} : { warnings: corpus.warnings }),
+      ...(corpus.truncated === undefined ? {} : { truncated: corpus.truncated }),
     }
     await writeFile(join(dir, "corpus.json"), JSON.stringify(corpus, null, 2) + "\n", "utf8")
     await writeFile(join(dir, "meta.json"), JSON.stringify(meta, null, 2) + "\n", "utf8")
@@ -391,6 +410,7 @@ export class StudyService {
       notePath: join(dir, "note.md"),
       htmlPath: join(dir, "note.html"),
       stats: corpus.stats,
+      ...(corpus.warnings === undefined ? {} : { warnings: corpus.warnings }),
     }
   }
 

@@ -15,15 +15,21 @@
 
 ```
 {{topic}} {{generatedAt}} {{stats.turnCount}} {{stats.cardCount}} {{stats.questionCount}} {{stats.charCount}}
-{{#each main.turns}} {{turn}} {{seq}} {{question}} {{{answer}}} {{/each}}
-{{#each cards}} {{cardId}} {{title}} {{anchor.turn}} {{anchor.kind}} {{anchor.quote}} {{included}} {{#each qa}}{{question}} {{{answer}}}{{/each}} {{/each}}
+{{#each main.turns}} {{turn}} {{seq}} {{question}} {{{answer}}} {{#each cards}} {{> card}} {{/each}} {{/each}}
+{{#each otherCards}} {{> card}} {{/each}}
+{{#*inline "card"}}{{mdHeading depth}} 追问：{{title}}{{#each qa}}{{question}} {{{answer}}}{{/each}}{{#each children}}{{> card}}{{/each}}{{/inline}}
 ```
 
-- `cards` 命名沿用，内容是**按会话树前序遍历的节点**（根固定收入，其余按 included 筛选）。
-- 三个花括号 `{{{answer}}}` 不转义（回答本是 Markdown）；两个花括号转义 HTML。
-- 辅助函数：`eq a b`（相等）、`json value`（转义后的 JSON）。
-- HTML 模板做轻量标题/加粗/行内代码转换（完整 Markdown 渲染不是内置能力）。
+- `cards` 命名沿用，内容是**按会话树前序遍历的节点**（根固定收入，其余按 included 筛选；`parentNodeId`/`parentTitle` 指向最近的在语料中的祖先）。
+- 渲染时节点按 `parentNodeId` 组织成树：顶层追问按 `anchor.turn` 挂到对应主线轮的 `cards` 下（匹配不上主线轮的进 `otherCards`）；嵌套追问在父追问的 `children` 里递归渲染（`anchor.turn` 是父会话的继承轮号，不再用来挂主线）。
+- `mdHeading depth`：Markdown 追问标题层级（顶层 h4，每嵌套一层加一级，最多 h6）。
+- 三个花括号 `{{{answer}}}` 不转义；两个花括号转义 HTML。
+- 辅助函数：`eq a b`（相等）、`json value`（转义后的 JSON）、`mdHeading depth`。
+- HTML 的 Markdown 渲染在写入模板前完成：`markdownToHtml`（marked GFM）支持标题、粗斜体、列表、表格、代码块、引用、链接、图片，原始 HTML 转义，`javascript:`/`data:` 等不安全链接只留文字。模板里直接 `{{{answer}}}` / `{{{source}}}` 即可。
 
+## 模板自动迁移
+
+- 旧默认 `prompt.md`、`direct.md.hbs`、`direct.html.hbs`、`note.html.hbs` 在加载时逐字匹配旧内置内容，命中就替换为新内置并写回磁盘；用户改过的模板保持不动。
 ## agent 讲义源文本锚点
 
 `prompt.md` 与“整理提示词”引导模型只输出总结正文，不要节点地图、节点 ID 或引用标记。旧数据里如果仍有 `[[turn:N]]` 与 `[[card:ID]]`：

@@ -177,3 +177,14 @@
 - 侧问内选文菜单：真实拖选 embedded 助手行得到 `["追加到当前侧问","新建侧边追问"]`（无“引用到主会话”）；主会话助手行拖选得到 `["追加到当前侧问","新建侧边追问","引用到主会话"]`。
 - 全屏深级追问：四级/五级节点打开全屏后，前序回合 `data-actions-reveal=hover` 的 action 行 opacity 强制为 1、最后回合为 `always/opacity 1`；点击前序回合“侧问这个回合”出现 `["追加到当前侧问","从此回合新建侧问"]`，选择后节点数 35→36，新节点深度 5、anchor `{kind:"turn",turn:10,seq:113}`；全程无 console/pageerror。
 - 说明：以上均为 3098 隔离宿主实测；树里现有数据是之前的测试节点，故未对旧数据做手动清理。
+
+### 会话树按回合展开 + 语料层级与完整 Markdown HTML（D24，2026-12-18）
+
+- 本地检查：`pnpm check` 0 错误；`pnpm test` 21 文件 109 测试通过（新增 `markdown.test.ts`、`note-render.test.ts`，扩展 `layout.test.ts`/`corpus.test.ts`/`note-corpus.test.ts`）；`pnpm build` 通过（marked 16.4.2 作为 Host 运行时依赖外置，client 包不含 marked）。
+- 会话树回合行（3098，Playwright + Edge，1440×900）：12 张可见卡片、7 个回合行（`第 1/2/3/4/5/8/9 轮`，无可见子节点的回合不显示）；行宽 29px（缩放 0.6 下，设计宽 48），每行 `title` 为该回合问题摘要；行几何夹在父卡片右边与子列左边之间（如 `parentRight=1431 → rowX=1434..1463 → childLeft=1465`）；SVG 连线 26 条（每行一条卡片→回合行 + 每个子节点一条回合行→子节点）。折叠一个有子节点的卡片，可见卡片 12→11、回合行 7→6；再展开恢复 12/7。全程无 console/pageerror。
+- 回合行数据：`StudyNodeView.ownTurns` 由 Host 从节点 `ownEvents`（继承切点之后）提取，侧问节点沿用全局轮号（如 `第 5 轮 · 可以详细举个例子吗？`、`第 8 轮 · > 通用与专用的具体差别…`），不落盘。
+- 笔记模板迁移与层级（3098）：删除 3098 工作区的旧 `direct.md.hbs`/`direct.html.hbs`/`note.html.hbs` 后重新点“生成笔记”，模板按新内置重新播种；此前保留旧模板时逐字匹配也会自动迁移（单测覆盖）。生成的 `note.md` 中主线 `## 第 1..4 轮` 下按 `anchor.turn` 挂顶层追问，嵌套追问按 `parentNodeId` 递归：`#### 追问：可以详细举个例子吗？` → `##### 追问：为什么叫 npu` → `###### 追问：怎么调度？` / `###### 追问：一句话辨析NPU与GPU`（树里 3 个嵌套卡片均挂到父追问下，未误挂主线）。
+- 语料结构（3098 生成版本 `corpus.json`）：主线 4 轮 + 8 张卡片、其中 3 张带 `parentNodeId`/`parentTitle`（`node_8062d10`→`node_5ed9296`、`node_7c3b999`→`node_8062d10`、`node_3e7229d`→`node_7c3b999`）；语料 JSON 约 189 KB，未触发 512 KB 截断（`truncated` 与 `warnings` 均无）；截断策略由单测覆盖（先丢最早主线轮次、至少保 1 轮；再按树序末尾连子树丢卡片；再对最长文本减半至 200 字下限，并生成中文 `warnings`）。
+- 笔记 HTML（3098 生成版本）：在 Edge 打开 `note.html`，18 个 `<table>`（`border-collapse: collapse`）、6 个 `<pre>`、342 个 `<strong>`、58 个 `<ul>`、9 个 `<ol>`、8 个 `.card`（其中 3 个嵌套 `.card .card`：标题“为什么叫 npu / 怎么调度？ / 一句话辨析NPU与GPU”）、0 个 `<script>`；`javascript:` 链接未出现在 `href`；单文件内联样式含深色模式与打印规则。
+- 笔记 UI：在“笔记”子视图点“生成笔记”成功（无 `.sb-error`/`.sb-warning`，预览含第 1 轮与追问）；设置页的 organizePrompt 返回新默认且含 `study_read_tree`，旧 `prompt.md`/模板逐字迁移由单测覆盖。
+- 已知：3098 工作区里旧测试节点仍在；为让新模板重新播种，删除了 3098 的 3 个旧模板文件（未动用户日常 `~/.dsh`）。

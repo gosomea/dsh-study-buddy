@@ -199,3 +199,16 @@ StudyTree、笔记版本元数据、模板存工作区 `.study/`（相对路径�
 - **全屏与深级追问**：侧问 embedded Chat 内前序回合的 action 行强制可见（`[data-conversation-variant="embedded"] [data-actions-reveal="hover"] [data-clock="end"]{opacity:1}`，`data-clock` 是原生 action 行的语义属性，不用哈希类名），不再依赖 hover 才出现“侧问这个回合”；最后回合原本始终可见。全屏时前序/最后回合按钮均可点并成功创建更深节点（已实测四级、五级）；`useMessageTurn`/`findAssistantSource` 继续从 snapshot 的 `finalNode` 解析锚点。
 - **节点标题同步**：树内手动重命名调用 `updateNode({title})` 时，若节点会话在 live store 中会同步 `sessionTitle.rename`；生成/重命名仅写 `session/title`，不改动 `node.title`（旧节点遗留的自动片段标题按合成标题识别并忽略）。
 - 测试：布局常量/视口纯函数单测、时间格式化单测、标题提取纯函数单测、选文菜单项纯函数单测；3098 隔离宿主真实断言与截图记录在 `docs/VERIFICATION.md`。
+
+### D24. 会话树按回合展开；语料树层级、体积预算与完整 Markdown HTML（2026-12-18）
+
+用户确认继续推进剩余两项待确认能力（默认方案）：主线/节点按回合展开并让子节点连到具体回合；增强整树语料与 MD/HTML 笔记输出。
+
+- **节点视图带自身回合**：`StudyNodeView.ownTurns`（`{turn, question}[]`）由 Host 从节点 `ownEvents` 提取（根取主线轮次，侧问节点只取继承切点之后的自身轮次；问题去掉 `<study_reference>` 标签）。不落盘、不改树存储。
+- **回合行连线**：布局按可见子节点的 `anchor.turn` 分组；只显示**有子节点**的回合（无子节点的回合不单独成行，默认假设）。每个分组在父卡片与子列之间渲染一个回合行（`.sb-treerow`，显示“第 N 轮”，`title` 给出该回合问题摘要），父卡片→回合行→各子节点两段连线；同一回合的多个子节点从同一回合行分叉。`COL_GAP` 保持 56，行宽 48，不扩大横向尺寸。折叠节点时行与子节点一起隐藏；嵌套节点同样按其自身回合展开。
+- **语料树层级**：`StudyNodeCorpus` 增加 `parentNodeId`（最近的在语料中的祖先节点 id，直接挂主线时省略）与 `parentTitle`（该祖先标题）；`depth` 保留为距根的深度。直接笔记模板改为按层级渲染：顶层追问按 `anchor.turn` 挂到主线轮次下，嵌套追问挂在父追问下（不再把嵌套节点按自身 turn 错挂到主线轮次）；无法对应到主线轮次的顶层追问放到“其他追问”。
+- **体积预算与截断**：语料默认上限 512 KB（`CORPUS_MAX_CHARS`，按 `JSON.stringify(corpus).length` 计量）。超限时依次：从最早的主线轮次开始丢弃（至少保留 1 轮）、从树序末尾丢弃追问节点（连同其子树）、把最长文本逐次减半（下限 200 字符）；`corpus.truncated` 记录丢弃/截短数量，`corpus.warnings` 给出中文提示。警告随 `StudyGenerateNoteResult.warnings`、版本 `meta.json`、`study_read_tree` 返回值与笔记 UI 提示一起暴露；笔记只基于保留内容。
+- **提示词显式先读树**：`DEFAULT_ORGANIZE_PROMPT` 改为要求先调用 `study_read_tree` 读整树（含树层级），再整理并调用 `study_generate_note`；旧的两版默认（锚点版、仅总结版）逐字匹配时自动迁移，用户改过的保留。`study_read_tree` 工具描述说明 `parentNodeId`/`parentTitle` 层级与 `warnings` 截断提示。
+- **完整 Markdown → HTML**：新增 `src/core/markdown.ts`（`marked@16.4.2`，GFM 表格/任务列表），支持标题、粗斜体、行内代码、代码块、列表、表格、引用、链接、图片与分隔线；原始 HTML 一律转义（不执行），`javascript:`/`data:`/`vbscript:` 等不安全 URL 只保留文字。直接笔记（主线回答与所有追问回答）与 agent 笔记源都经该渲染器生成 HTML；`direct.html.hbs` 与 `note.html.hbs` 内置样式补齐表格/代码块/引用/嵌套追问/打印与深色模式。
+- **模板迁移**：`direct.md.hbs`、`direct.html.hbs`、`note.html.hbs` 的旧内置内容逐字匹配时自动替换为新内置；用户改过的模板保持原样。
+- 测试：回合提取/分组布局与连线锚定、层级语料、截断策略、Markdown 渲染（含转义与坏链接）、模板迁移、提示词迁移；3098 真实断言记录在 `docs/VERIFICATION.md`。

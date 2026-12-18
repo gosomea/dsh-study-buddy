@@ -16,6 +16,7 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
   const [includeAll, setIncludeAll] = useState(false)
   const [busy, setBusy] = useState<string | undefined>()
   const [error, setError] = useState<string | undefined>()
+  const [warnings, setWarnings] = useState<string[]>([])
 
   const reload = async (): Promise<void> => {
     try {
@@ -38,6 +39,7 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
       const result = await studyApi.generateNote(sessionId, { includeAll })
       await reload()
       setActiveId(result.versionId)
+      setWarnings(result.warnings ?? [])
       shared.toast.show("已生成笔记", "success")
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason))
@@ -96,6 +98,7 @@ export function NotesView({ sessionId, shared }: { sessionId: string; shared: Bu
         <Checkbox checked={includeAll} onChange={setIncludeAll} label="包含未收入的节点" />
       </div>
       {error !== undefined && <div role="alert" className="sb-error">{error}</div>}
+      {warnings.length > 0 && <div role="status" className="sb-warning">{warnings.join(" ")}</div>}
       <div className="sb-notes-body">
         <div className="sb-notes-list" role="listbox" aria-label="笔记版本">
           {versions.length === 0 && <div className="sb-placeholder">还没有笔记。点击“生成笔记”或“用 AI 整理”。</div>}

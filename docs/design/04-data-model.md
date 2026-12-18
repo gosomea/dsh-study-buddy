@@ -68,9 +68,15 @@ export interface StudyNodeView extends StudyNode {
   status: StudyNodeStatus
   displayTitle: string                // title > DSH 会话标题 > 首问摘要
   lastAnswerExcerpt?: string
+  ownTurns?: StudyNodeTurn[]           // D24：自身回合（继承轮号），供树回合行
   childCount: number
   forkSourceTurn?: number             // 来源条：Fork 自第 N 轮
   lagCount?: number                   // 来源条：父会话分叉后新增轮数
+}
+
+export interface StudyNodeTurn {
+  turn: number                        // 会话的真实轮号（侧问继承全局计数）
+  question: string                    // 该轮首个人类问题（去掉 study_reference 标签）
 }
 ```
 
@@ -85,6 +91,8 @@ export interface StudyNodeView extends StudyNode {
 
 - `main.turns[]`：根会话每轮提问与最终回答。
 - `cards[]`（命名沿用）：按**树前序遍历**、含 included 标记；每节点 `qa[]` 只取自己问答（`ownEvents` 切掉 `session/end-seed{inherited:true}` 之前的继承前缀）。
+- `cards[].parentNodeId` / `parentTitle`（D24）：最近的在语料中的祖先节点；直接挂主线时省略。`depth` 为距根深度。
+- 体积预算（D24）：默认 512 KB（按不含 `truncated`/`warnings` 的语料 JSON 计）；超限依次丢最早主线轮次（至少 1 轮）、树末追问连同子树、最长文本减半（下限 200 字符）；`corpus.truncated`/`corpus.warnings` 记录并随结果与 `meta.json` 暴露。
 - 不含工具调用、推理块、系统注入。
 
 ## 5. 节点会话与 fork

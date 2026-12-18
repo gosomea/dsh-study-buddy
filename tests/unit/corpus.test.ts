@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildCorpus, deriveStatus, extractQaPairs, extractTurns, ownEvents } from "../../src/core/corpus.ts"
+import { buildCorpus, deriveStatus, extractOwnTurns, extractQaPairs, extractTurns, ownEvents, truncateCorpus } from "../../src/core/corpus.ts"
 import type { CorpusEvent } from "../../src/core/corpus.ts"
 
 const ev = (seq: number, type: string, data: unknown): CorpusEvent => ({ seq, type, data })
@@ -86,3 +86,72 @@ describe("buildCorpus", () => {
     expect(corpus.stats.charCount).toBeGreaterThan(0)
   })
 })
+describe("extractOwnTurns", () => {
+  it("keeps inherited global turn numbers and only the node's own turns", () => {
+    const events = [
+      ev(0, "turn/start", { turn: 1 }),
+      user(1, "inherited"),
+      ev(2, "session/end-seed", { inherited: true }),
+      ev(3, "turn/start", { turn: 2 }),
+      user(4, "追问 <study_reference>{}</study_reference> 的问题"),
+      assistant(5, "a"),
+      ev(6, "turn/start", { turn: 3 }),
+      user(7, "第二问"),
+    ]
+    expect(extractOwnTurns(events)).toEqual([
+      { turn: 2, question: "追问 的问题" },
+      { turn: 3, question: "第二问" },
+    ])
+  })
+})
+
+describe("corpus hierarchy and truncation", () => {
+  const corpus = buildCorpus({
+    topic: "Topic", mainSessionId: "session-main", mainTitle: "Main",
+    turns: [1, 2, 3].map(turn => ({ turn, seq: turn, question: `Q${turn}`, answer: `A${turn}` })),
+    nodes: [
+      { nodeId: "a", parentNodeId: "node_root", parentTitle: "Main", anchor: { kind: "turn", turn: 1, seq: 1 }, title: "A", included: true, depth: 1, status: "done", qa: [{ question: "qa", answer: "aa" }] },
+      { nodeId: "a1", parentNodeId: "a", parentTitle: "A", anchor: { kind: "turn", turn: 1, seq: 1 }, title: "A1", included: true, depth: 2, status: "done", qa: [{ question: "qa1", answer: "aa1" }] },
+      { nodeId: "b", parentNodeId: "node_root", parentTitle: "Main", anchor: { kind: "turn", turn: 2, seq: 2 }, title: "B", included: true, depth: 1, status: "done", qa: [{ question: "qb", answer: "ab" }] },
+    ],
+  })
+  it("keeps parentNodeId/parentTitle for prompt context", () => {
+    expect(corpus.cards.map(card => [card.nodeId, card.parentNodeId, card.parentTitle])).toEqual([["a", "node_root", "Main"], ["a1", "a", "A"], ["b", "node_root", "Main"]])
+  })
+  it("returns the corpus unchanged when it fits", () => {
+    expect(truncateCorpus(corpus, 1_000_000)).toBe(corpus)
+  })
+  it("drops oldest turns first, then trailing cards with their subtrees", () => {
+    const oneTurnLess = JSON.stringify({ ...corpus, main: { ...corpus.main, turns: corpus.main.turns.slice(1) } }).length
+    const turnDropped = truncateCorpus(corpus, oneTurnLess)
+    expect(turnDropped.main.turns.map(turn => turn.turn)).toEqual([2, 3])
+    expect(turnDropped.truncated?.droppedTurns).toBe(1)
+    expect(turnDropped.cards.map(card => card.nodeId)).toEqual(["a", "a1", "b"])
+    expect(turnDropped.warnings?.[0]).toContain("丢弃最早的 1 轮主线")
+    // with only one turn left, trailing cards are dropped next, each taking its subtree
+    const lastTurn = corpus.main.turns.slice(-1)
+    const dropB = JSON.stringify({ ...corpus, main: { ...corpus.main, turns: lastTurn }, cards: corpus.cards.slice(0, 2) }).length
+    const cardDropped = truncateCorpus(corpus, dropB)
+    expect(cardDropped.main.turns.map(turn => turn.turn)).toEqual([3])
+    expect(cardDropped.cards.map(card => card.nodeId)).toEqual(["a", "a1"])
+    expect(cardDropped.warnings?.[0]).toContain("丢弃 1 个追问节点")
+    const dropA = JSON.stringify({ ...corpus, main: { ...corpus.main, turns: lastTurn }, cards: [] }).length
+    const subtreeDropped = truncateCorpus(corpus, dropA)
+    expect(subtreeDropped.cards.map(card => card.nodeId)).toEqual([])
+    expect(subtreeDropped.cards).toHaveLength(0)
+    expect(subtreeDropped.truncated?.droppedCards).toBe(3)
+  })
+  it("trims oversized answers down to a floor and reports it", () => {
+    const huge = buildCorpus({
+      topic: "Topic", mainSessionId: "session-main", mainTitle: "Main",
+      turns: [{ turn: 1, seq: 1, question: "Q", answer: "x".repeat(5000) }],
+      nodes: [],
+    })
+    const cut = truncateCorpus(huge, 4000)
+    expect(cut.main.turns[0]?.answer.length).toBeLessThan(5000)
+    expect(cut.main.turns[0]?.answer.endsWith("…")).toBe(true)
+    expect(cut.truncated?.trimmedTexts).toBeGreaterThan(0)
+    expect(cut.warnings?.[0]).toContain("截短")
+  })
+})
+

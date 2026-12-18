@@ -16,6 +16,14 @@ export interface StudyAnchor {
 /** Lifecycle of one study node, derived from its session events (never persisted). */
 export type StudyNodeStatus = 'draft' | 'running' | 'done' | 'failed' | 'stopped' | 'missing'
 
+/** One own turn of a node's session, used for the turn rows in the session tree. */
+export interface StudyNodeTurn {
+  /** Session-local turn number (inherited fork turn counter). */
+  turn: number
+  /** First human question of the turn, with study-reference tags removed. */
+  question: string
+}
+
 /** One side-question node in a main conversation's session tree. */
 export interface StudyNode {
   id: string
@@ -53,6 +61,8 @@ export interface StudyNodeView extends StudyNode {
   displayTitle: string
   /** Last final-answer excerpt of the node's own events. */
   lastAnswerExcerpt?: string
+  /** Own turns (after the fork-inherited prefix) in session order; absent when the session is missing. */
+  ownTurns?: StudyNodeTurn[]
   childCount: number
   /** Source turn for the source bar: the fork anchor turn. */
   forkSourceTurn?: number
@@ -79,12 +89,28 @@ export interface StudyTurn {
 /** One side-question node's own Q/A as learning material. */
 export interface StudyNodeCorpus {
   nodeId: string
+  /** Nearest included ancestor node id; omitted when the card attaches directly to the mainline. */
+  parentNodeId?: string
+  /** Title of the parent card (for prompt context), when the parent is in the corpus. */
+  parentTitle?: string
   anchor?: StudyAnchor
   title: string
   included: boolean
   depth: number
   qa: { question: string; answer: string }[]
   status: StudyNodeStatus
+}
+
+/** How much of the learning material was removed to fit the corpus size budget. */
+export interface StudyCorpusTruncation {
+  /** Character budget the corpus JSON was cut to. */
+  maxChars: number
+  /** Oldest mainline turns removed. */
+  droppedTurns: number
+  /** Cards removed from the end of the tree order. */
+  droppedCards: number
+  /** Question/answer/title texts cut short to fit. */
+  trimmedTexts: number
 }
 
 /** Everything the note renderer needs, without tool logs or reasoning. */
@@ -96,6 +122,10 @@ export interface StudyCorpus {
   /** Nodes in tree pre-order (root first). Field name kept as `cards` for template compatibility. */
   cards: StudyNodeCorpus[]
   stats: { turnCount: number; cardCount: number; questionCount: number; charCount: number }
+  /** Present when the corpus exceeded the size budget and lost the oldest/least material. */
+  truncated?: StudyCorpusTruncation
+  /** Human-readable warnings about truncation; read by tools and note generation. */
+  warnings?: string[]
 }
 
 /** One note version's meta record (newest first from the Host). */
@@ -153,4 +183,6 @@ export interface StudyGenerateNoteResult {
   notePath: string
   htmlPath: string
   stats: StudyCorpus['stats']
+  /** Non-fatal warnings, such as corpus truncation. */
+  warnings?: string[]
 }

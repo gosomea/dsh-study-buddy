@@ -71,3 +71,38 @@ describe("prompt.md template migration", () => {
     await rm(dir, { recursive: true, force: true })
   })
 })
+
+describe("corpus hierarchy attaches to the nearest included ancestor", () => {
+  it("sets parentNodeId/parentTitle for nested cards and skips excluded ancestors", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "sb-corpus-nest-"))
+    await mkdir(join(dir, ".study/trees"), { recursive: true })
+    const now = new Date().toISOString()
+    const tree = {
+      version: 2, mainSessionId: "session-main", rootNodeId: "node_root", updatedAt: now,
+      nodes: [
+        { id: "node_root", sessionId: "session-main", included: true, createdAt: now, updatedAt: now },
+        { id: "node_a", sessionId: "session-a", parentNodeId: "node_root", anchor: { kind: "turn", turn: 1, seq: 0 }, title: "A", included: true, createdAt: now, updatedAt: now },
+        { id: "node_b", sessionId: "session-b", parentNodeId: "node_a", anchor: { kind: "turn", turn: 2, seq: 5 }, title: "B", included: true, createdAt: now, updatedAt: now },
+        { id: "node_c", sessionId: "session-c", parentNodeId: "node_b", anchor: { kind: "turn", turn: 2, seq: 5 }, title: "C", included: false, createdAt: now, updatedAt: now },
+        { id: "node_d", sessionId: "session-d", parentNodeId: "node_c", anchor: { kind: "turn", turn: 1, seq: 0 }, title: "D", included: true, createdAt: now, updatedAt: now },
+      ],
+    }
+    await writeFile(join(dir, ".study/trees/session-main.json"), JSON.stringify(tree), "utf8")
+    const service = serviceFor(dir, {
+      "session-main": [ev(0, "turn/start", { turn: 1 }), user(1, "主问题"), assistant(2, "主回答")],
+      "session-a": [user(10, "A 问题"), assistant(11, "A 回答")],
+      "session-b": [user(20, "B 问题"), assistant(21, "B 回答")],
+      "session-c": [user(30, "C 问题"), assistant(31, "C 回答")],
+      "session-d": [user(40, "D 问题"), assistant(41, "D 回答")],
+    })
+    const corpus = await service.buildCorpusFor("session-main", { includeAll: false })
+    expect(corpus.cards.map(card => card.nodeId)).toEqual(["node_a", "node_b", "node_d"])
+    expect(corpus.cards[0]?.parentNodeId).toBeUndefined()
+    expect(corpus.cards[1]?.parentNodeId).toBe("node_a")
+    expect(corpus.cards[1]?.parentTitle).toBe("A")
+    // node_c is excluded, so D attaches to its nearest included ancestor B
+    expect(corpus.cards[2]?.parentNodeId).toBe("node_b")
+    expect(corpus.cards[2]?.parentTitle).toBe("B")
+    await rm(dir, { recursive: true, force: true })
+  })
+})

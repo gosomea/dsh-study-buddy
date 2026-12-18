@@ -4,6 +4,7 @@ import type { SessionId } from "@deepseek-ai/dsh-session/types"
 import type { StudyNode, StudyTreeView } from "../../contract/types.ts"
 import type { BuddyShared } from "./BuddyPage.tsx"
 import { layoutTree, edgePath, type NodeOffset } from "../tree/layout.ts"
+import { TURN_ROW_HEIGHT, TURN_ROW_WIDTH } from "../tree/layout.ts"
 import { centerViewport, clampScale, fitViewport, panViewport, wheelDelta, zoomViewport, type Viewport } from "../tree/viewport.ts"
 import { NodeCard } from "../tree/NodeCard.tsx"
 import { IconExpand, IconPlus, IconRefresh } from "../icons.tsx"
@@ -74,7 +75,14 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
   }, [sessionId])
 
   const shownTree = useMemo(() => visibleTree(tree), [tree])
-  const layout = useMemo(() => layoutTree(shownTree, collapsed, offsets), [shownTree, collapsed, offsets])
+  const ownTurns = useMemo(() => {
+    const turns: Record<string, NonNullable<StudyTreeView["nodes"][string]["ownTurns"]>> = {}
+    for (const [id, view] of Object.entries(tree.nodes)) {
+      if (view.ownTurns !== undefined) turns[id] = view.ownTurns
+    }
+    return turns
+  }, [tree])
+  const layout = useMemo(() => layoutTree(shownTree, collapsed, offsets, ownTurns), [shownTree, collapsed, offsets, ownTurns])
   const active = activeNodeId ?? tree.tree.rootNodeId
   const activePlaced = useMemo(() => layout.nodes.find(n => n.node.id === active), [layout, active])
 
@@ -138,6 +146,7 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
   const onCanvasPointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return
     if ((event.target as HTMLElement).closest(".sb-nodecard") !== null) return
+    if ((event.target as HTMLElement).closest(".sb-treerow") !== null) return
     event.currentTarget.setPointerCapture(event.pointerId)
     dragRef.current = { kind: "pan", startX: event.clientX, startY: event.clientY, originX: viewport.x, originY: viewport.y, moved: false }
   }
@@ -262,9 +271,16 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, coll
           onPointerDown={onCanvasPointerDown} onPointerMove={onCanvasPointerMove} onPointerUp={() => { endDrag() }}>
           <svg width={layout.width} height={layout.height} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
             {layout.edges.map(edge => (
-              <path key={`${edge.from}-${edge.to}`} d={edgePath(edge)} fill="none" stroke="var(--dsw-alias-border-l3)" strokeWidth={1.5} />
+              <path key={`${edge.from}-${edge.to}-${edge.fromTurn ?? ""}-${edge.kind ?? "child"}`} d={edgePath(edge)} fill="none" stroke="var(--dsw-alias-border-l3)" strokeWidth={1.5} />
             ))}
           </svg>
+          {layout.rows.map(row => (
+            <div key={`${row.nodeId}-${row.turn}`} className="sb-treerow" data-study-turn-row={row.turn}
+              title={row.question === "" ? `第 ${row.turn} 轮` : `第 ${row.turn} 轮 · ${row.question}`}
+              style={{ left: row.x, top: row.y, width: TURN_ROW_WIDTH, height: TURN_ROW_HEIGHT }}>
+              <span>第 {row.turn} 轮</span>
+            </div>
+          ))}
           {layout.nodes.map(placed => {
             const view = tree.nodes[placed.node.id]
             const isRoot = placed.node.id === tree.tree.rootNodeId

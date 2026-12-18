@@ -2,7 +2,7 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import Handlebars from 'handlebars'
-import { BUILTIN_TEMPLATES } from './builtin-templates.ts'
+import { BUILTIN_TEMPLATES, LEGACY_DIRECT_HTML, LEGACY_DIRECT_MD, LEGACY_NOTE_HTML } from './builtin-templates.ts'
 
 export const TEMPLATE_FILES = ['direct.md.hbs', 'direct.html.hbs', 'note.md.hbs', 'note.html.hbs', 'prompt.md'] as const
 export type TemplateFile = typeof TEMPLATE_FILES[number]
@@ -47,9 +47,9 @@ export async function loadTemplates(dir: string, seed: boolean): Promise<Record<
     let source: string
     try {
       source = await readFile(join(dir, file), 'utf8')
-      // A previously seeded prompt.md that still matches the retired built-in follows the
-      // new summary-only default; a user-edited prompt stays untouched.
-      if (file === 'prompt.md' && source.trim() === LEGACY_PROMPT_MD.trim()) {
+      // Previously seeded built-ins that still match the retired default follow the new
+      // default; a user-edited template stays untouched.
+      if (isRetiredBuiltin(file, source)) {
         source = BUILTIN_TEMPLATES[file]
         await writeFile(join(dir, file), source, 'utf8')
       }
@@ -78,9 +78,24 @@ export const LEGACY_PROMPT_MD = `你是一位严谨的技术讲义整理者。�
 素材：
 {{corpus}}
 `
+/** Retired built-in sources (previous defaults) that current built-ins replace when untouched. */
+const RETIRED_BUILTINS: Partial<Record<TemplateFile, readonly string[]>> = {
+  'prompt.md': [LEGACY_PROMPT_MD],
+  'direct.md.hbs': [LEGACY_DIRECT_MD],
+  'direct.html.hbs': [LEGACY_DIRECT_HTML],
+  'note.html.hbs': [LEGACY_NOTE_HTML],
+}
+
+function isRetiredBuiltin(file: TemplateFile, source: string): boolean {
+  return RETIRED_BUILTINS[file]?.some(retired => source.trim() === retired.trim()) === true
+}
+
+
 /** Built-in comparison helper used by the default templates. */
 Handlebars.registerHelper('eq', (left: unknown, right: unknown) => left === right)
 Handlebars.registerHelper('json', (value: unknown) => escapeHtml(JSON.stringify(value, null, 2)))
+// Markdown card depth: top-level follow-ups are h4, each nesting level adds one until h6.
+Handlebars.registerHelper('mdHeading', (depth: unknown) => '#'.repeat(Math.min(6, 3 + (typeof depth === 'number' && Number.isFinite(depth) ? Math.max(1, Math.floor(depth)) : 1))))
 
 function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
