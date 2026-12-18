@@ -41,4 +41,20 @@ describe("default-collapsed tree state", () => {
     expect([...second].sort()).toEqual(["a", "node_root"])
     expect([...toggleExpanded(second, "node_root", false)]).toEqual(["a"])
   })
+
+  it("reveals the mainline virtual turn node on the path to a side-question node (D26)", () => {
+    const t = tree()
+    for (const node of t.nodes) {
+      if (node.id === "a") node.anchor = { kind: "turn", turn: 2, seq: 1 }
+      if (node.id === "a1") node.anchor = { kind: "turn", turn: 1, seq: 2 }
+    }
+    const revealed = revealInTree(t, new Set(), "a1x")
+    expect(revealed.has("node_root#2")).toBe(true)
+    expect(revealed.has("node_root")).toBe(true)
+    expect(revealed.has("a")).toBe(true)
+    expect(revealed.has("a1")).toBe(true)
+    expect(revealed.has("a1x")).toBe(false)
+    // the revealed turn node does not expand other turns
+    expect(revealed.has("node_root#3")).toBe(false)
+  })
 })

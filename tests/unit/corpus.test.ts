@@ -99,8 +99,8 @@ describe("extractOwnTurns", () => {
       user(7, "第二问"),
     ]
     expect(extractOwnTurns(events)).toEqual([
-      { turn: 2, question: "追问 的问题" },
-      { turn: 3, question: "第二问" },
+      { turn: 2, seq: 3, question: "追问 的问题" },
+      { turn: 3, seq: 6, question: "第二问" },
     ])
   })
 })
@@ -154,4 +154,3 @@ describe("corpus hierarchy and truncation", () => {
     expect(cut.warnings?.[0]).toContain("截短")
   })
 })
-

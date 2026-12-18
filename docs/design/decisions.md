@@ -222,3 +222,18 @@ StudyTree、笔记版本元数据、模板存工作区 `.study/`（相对路径�
 - **路径自动展开**：切换到会话树且已有当前节点（`activeNodeId`）时，自动展开从根到该节点父级的祖先路径（每次进入树或切换焦点各一次），保证“树 → 点节点 → 侧问对话 → 回树”后当前节点仍可见；手动折叠可在之后覆盖。
 - 前次讨论的其余问题复核：语料 `parentNodeId/parentTitle` 树层级、HTML 完整 Markdown 渲染、直接模板嵌套归属（递归 `children` + “其他追问”）、`study_read_tree` 512 KB 上限与 `truncated`/`warnings`、默认提示词先 `study_read_tree` 全树读取，均已在 D24 落地并有单测/3098 验证，本次一并回归测试。
 - 测试：新增 `tests/unit/collapse.test.ts`（默认全折叠、揭示祖先路径、单节点切换）；3098 真实验证见 `docs/VERIFICATION.md`。
+
+### D26. 会话树主线按轮次节点展开（2026-12-19）
+
+用户确认按推荐方案落地：把主线每一轮从“20px 回合胶囊”升级为第二层的**轮次节点**，让该轮 query 直接可见，侧问卡与更深追问挂在其下。
+
+- **虚拟轮次节点**：`nodeId#turn` 只存在于客户端视图（布局/渲染/折叠状态），不写入 `.study/trees/*.json`，不建真实会话，也不进语料/笔记/路径条；旧树文件完全兼容。
+- **仅主线根层**：只有主会话（`rootNodeId`）的每一轮生成轮次节点；侧问节点内部仍用 D24 的回合行（`第 N 轮` 胶囊 + 悬停问题），避免每层列深翻倍。
+- **每轮都显示**：主线所有 `ownTurns`（含没有侧问的轮）都生成轮次节点，按轮号排序；有子卡的轮次节点显示子卡数、可展开/折叠，无子卡的叶子轮次节点只展示 query。
+- **轮次卡内容**：`第 N 轮` 小标 + 该轮 query（两行截断，`title` 全文）+ 子卡数徽标 + 右上角小入口「在主会话查看该轮 ↗」。菜单不含重命名/收入/删除。
+- **点击语义**：点卡片 = 展开/折叠该轮（有子卡时）；右上角入口 = 打开主会话并高亮该轮；轮次节点是派生视图，不能切换为侧问对话的当前节点。
+- **跳转定位**：`StudyNodeTurn` 增加可选 `seq`（该轮 `turn/start` 的事件 seq），由 Host 的 `ownTurns` 派生；点击入口构造 `StudyReference{parentSessionId:主会话, sourceSeq:turn.seq, sourceTurn:turn.turn, sourceKind:'turn'}` 交给 `revealStudySource`。旧数据缺 `seq` 时退回 `sourceMessageId:'anchor-'+turn`（按 `sourceTurn` 定位）。
+- **默认折叠（延续 D25）**：根展开后先看到主线各轮次节点；轮次节点默认折叠，展开它才显示该轮侧问卡；根卡片折叠时轮次节点一起隐藏。切回树时自动展开当前侧问节点路径上经过的轮次节点（`revealInTree` 对轮次祖先同样展开）。
+- **布局**：根层的轮次节点占一列（`TURN_NODE_WIDTH=208`、`TURN_NODE_HEIGHT=72`，与节点卡同宽、列间距沿用 `COL_GAP`），侧问卡及更深节点列深 +2 后对应后移；轮次节点连到父卡片右侧中心，侧问卡从轮次节点右侧中心连出。轮次节点不支持手动拖动（手动偏移只作用于真实节点卡片）。
+- **状态与本地存储**：`expanded: string[]` 继续沿用，额外保存虚拟轮次 id（`节点id#turn`）；`collapsedIds`/`parentIdsOf` 保持真实节点语义，轮次节点的展开状态在 `layoutTree` 中按 `expanded` 判断。
+- 测试：布局（主线轮次节点、仅主线层、每轮都显示、折叠/展开、连线与列深、叶子轮次节点）、`extractOwnTurns` 的 `seq`、`revealInTree` 对虚拟轮次祖先展开；3098 真实断言写入 `docs/VERIFICATION.md`。

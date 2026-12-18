@@ -62,7 +62,7 @@ describe("layoutTree", () => {
   })
 })
 
-function anchoredTree(): { tree: ReturnType<typeof createEmptyTree>; turns: Record<string, { turn: number; question: string }[]> } {
+function anchoredTree(): { tree: ReturnType<typeof createEmptyTree>; turns: Record<string, { turn: number; question: string; seq?: number }[]> } {
   const t = createEmptyTree("session-main")
   const now = new Date().toISOString()
   const add = (id: string, parent: string, turn?: number): void => {
@@ -73,50 +73,73 @@ function anchoredTree(): { tree: ReturnType<typeof createEmptyTree>; turns: Reco
   add("a1", "a", 2)
   add("a2", "a", 2)
   add("loose", "node_root")
-  return { tree: t, turns: { node_root: [{ turn: 1, question: "主问题 1" }, { turn: 2, question: "无子回合" }, { turn: 3, question: "主问题 3" }], a: [{ turn: 2, question: "追问 2" }] } }
+  return { tree: t, turns: { node_root: [{ turn: 1, seq: 5, question: "主问题 1" }, { turn: 2, seq: 9, question: "无子回合" }, { turn: 3, seq: 13, question: "主问题 3" }], a: [{ turn: 2, seq: 21, question: "追问 2" }] } }
 }
 
-describe("layoutTree turn rows", () => {
-  it("shows one row per parent turn that has visible children, with the turn question", () => {
+describe("layoutTree mainline turn nodes (D26)", () => {
+  it("creates one turn node per mainline turn, including turns without children", () => {
     const { tree, turns } = anchoredTree()
     const layout = layoutTree(tree, new Set(), {}, turns)
-    const rootRows = layout.rows.filter(row => row.nodeId === "node_root").map(row => row.turn)
-    expect(rootRows).toEqual([1, 3])
-    // turn 2 has no root child, so no row
-    expect(rootRows).not.toContain(2)
-    expect(layout.rows.find(row => row.nodeId === "node_root" && row.turn === 1)?.question).toBe("主问题 1")
-    expect(layout.rows.find(row => row.nodeId === "a" && row.turn === 2)?.question).toBe("追问 2")
+    expect(layout.turns.filter(turn => turn.nodeId === "node_root").map(turn => turn.turn)).toEqual([1, 2, 3])
+    const turn2 = layout.turns.find(turn => turn.id === "node_root#2")!
+    expect(turn2.hasChildren).toBe(false)
+    expect(turn2.childCount).toBe(0)
+    expect(turn2.question).toBe("无子回合")
+    expect(turn2.seq).toBe(9)
+    // mainline turn nodes stand in the second column, one column right of the root
+    const root = layout.nodes.find(n => n.node.id === "node_root")!
+    expect(turn2.x).toBeGreaterThan(root.x + NODE_WIDTH)
+    expect(layout.rows.some(row => row.nodeId === "node_root")).toBe(false)
   })
 
-  it("connects children through their turn row and falls back to the card center without an anchor", () => {
+  it("keeps turn nodes collapsed until their id is expanded, then links the children through them", () => {
     const { tree, turns } = anchoredTree()
-    const layout = layoutTree(tree, new Set(), {}, turns)
-    const row = layout.rows.find(entry => entry.nodeId === "node_root" && entry.turn === 1)!
-    // card → row connector starts at the parent card right edge
-    const link = layout.edges.find(edge => edge.kind === "row" && edge.to === `node_root#1`)!
-    expect(link.x2).toBe(row.x)
-    expect(link.y1).toBe(layout.nodes.find(n => n.node.id === "node_root")!.y + NODE_HEIGHT / 2)
-    // row → child edges start at the row right edge with the child center as target
-    const a = layout.nodes.find(n => n.node.id === "a")!
-    const toA = layout.edges.find(edge => edge.to === "a" && edge.fromTurn === 1)!
-    expect(toA.x1).toBe(row.x + row.width)
+    const collapsedLayout = layoutTree(tree, new Set(), {}, turns)
+    expect(collapsedLayout.nodes.find(n => n.node.id === "a")).toBeUndefined()
+    expect(collapsedLayout.edges.some(edge => edge.kind === "turn")).toBe(true)
+    const expandedLayout = layoutTree(tree, new Set(), {}, turns, new Set(["node_root#1"]))
+    const turn = expandedLayout.turns.find(entry => entry.id === "node_root#1")!
+    const a = expandedLayout.nodes.find(n => n.node.id === "a")!
+    expect(turn.childIds).toEqual(["a"])
+    expect(a.depth).toBe(2)
+    // the mainline card connects to the turn node, then the turn node to the side-question child
+    const link = expandedLayout.edges.find(edge => edge.kind === "turn" && edge.to === "node_root#1")!
+    expect(link.x1).toBe(expandedLayout.nodes.find(n => n.node.id === "node_root")!.x + NODE_WIDTH)
+    expect(link.x2).toBe(turn.x)
+    const toA = expandedLayout.edges.find(edge => edge.to === "a")!
+    expect(toA.from).toBe("node_root#1")
+    expect(toA.x1).toBe(turn.x + turn.width)
     expect(toA.y2).toBe(a.y + NODE_HEIGHT / 2)
-    // sibling anchored on the same turn shares the row
-    expect(layout.edges.filter(edge => edge.kind === "row" && edge.to === "node_root#1")).toHaveLength(1)
-    // a node anchored on the parent turn 2 leaves from a's row, not from the root
+    // unexpanded turn 3 stays a leaf turn node
+    expect(expandedLayout.nodes.find(n => n.node.id === "b")).toBeUndefined()
+  })
+
+  it("keeps D24 turn rows for nested side-question nodes, and falls back to a direct edge without an anchor", () => {
+    const { tree, turns } = anchoredTree()
+    const layout = layoutTree(tree, new Set(), {}, turns, new Set(["node_root#1"]))
+    const row = layout.rows.find(entry => entry.nodeId === "a" && entry.turn === 2)!
+    expect(row.question).toBe("追问 2")
+    const link = layout.edges.find(edge => edge.kind === "row" && edge.to === "a#2")!
+    expect(link.x2).toBe(row.x)
     const toA1 = layout.edges.find(edge => edge.to === "a1")!
     expect(toA1.from).toBe("a")
     expect(toA1.fromTurn).toBe(2)
-    // an unanchored child falls back to a direct center edge
+    expect(toA1.x1).toBe(row.x + row.width)
+    expect(layout.nodes.find(n => n.node.id === "a")!.depth).toBe(2)
+    expect(layout.nodes.find(n => n.node.id === "a1")!.depth).toBe(3)
+    // unanchored root child falls back to a direct center edge from the root card
     const toLoose = layout.edges.find(edge => edge.to === "loose")!
     expect(toLoose.fromTurn).toBeUndefined()
     expect(toLoose.x1).toBe(layout.nodes.find(n => n.node.id === "node_root")!.x + NODE_WIDTH)
   })
 
-  it("hides rows of collapsed parents", () => {
+  it("hides a root's turn nodes when the root card is collapsed and nested rows when the parent is collapsed", () => {
     const { tree, turns } = anchoredTree()
-    const layout = layoutTree(tree, new Set(["a"]), {}, turns)
-    expect(layout.rows.some(row => row.nodeId === "a")).toBe(false)
-    expect(layout.nodes.find(n => n.node.id === "a1")).toBeUndefined()
+    const rootCollapsed = layoutTree(tree, new Set(["node_root"]), {}, turns, new Set(["node_root#1"]))
+    expect(rootCollapsed.turns).toEqual([])
+    expect(rootCollapsed.edges.filter(edge => edge.from === "node_root")).toEqual([])
+    const parentCollapsed = layoutTree(tree, new Set(["a"]), {}, turns, new Set(["node_root#1"]))
+    expect(parentCollapsed.rows.some(row => row.nodeId === "a")).toBe(false)
+    expect(parentCollapsed.nodes.find(n => n.node.id === "a1")).toBeUndefined()
   })
-});
+})

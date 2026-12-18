@@ -8,6 +8,9 @@ import { collapsedIds, parentIdsOf } from "../tree/collapse.ts"
 import { TURN_ROW_HEIGHT, TURN_ROW_WIDTH } from "../tree/layout.ts"
 import { centerViewport, clampScale, fitViewport, panViewport, revealViewport, wheelDelta, zoomViewport, type Viewport } from "../tree/viewport.ts"
 import { NodeCard } from "../tree/NodeCard.tsx"
+import { TurnCard } from "../tree/TurnCard.tsx"
+import { revealStudySource } from "../references.tsx"
+import type { StudyReference } from "../../core/references.ts"
 import { IconExpand, IconPlus, IconRefresh } from "../icons.tsx"
 import { studyApi } from "../api.ts"
 import { Button, Tooltip } from "@deepseek-ai/dsh-client-ui-primitives/client"
@@ -85,7 +88,21 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, expa
   }, [tree])
   const parentIds = useMemo(() => parentIdsOf(shownTree), [shownTree])
   const collapsed = useMemo(() => collapsedIds(shownTree, expanded), [shownTree, expanded])
-  const layout = useMemo(() => layoutTree(shownTree, collapsed, offsets, ownTurns), [shownTree, collapsed, offsets, ownTurns])
+  const layout = useMemo(() => layoutTree(shownTree, collapsed, offsets, ownTurns, expanded), [shownTree, collapsed, offsets, ownTurns, expanded])
+  // The mainline root's visible second-level entries are turn nodes (plus any legacy unanchored children).
+  const rootEntryCount = useMemo(() => {
+    const rootId = tree.tree.rootNodeId
+    const turnNumbers = new Set<number>()
+    for (const entry of ownTurns[rootId] ?? []) turnNumbers.add(entry.turn)
+    let unanchored = 0
+    for (const node of shownTree.nodes) {
+      if (node.parentNodeId !== rootId) continue
+      const turn = node.anchor?.turn
+      if (typeof turn === "number") turnNumbers.add(turn)
+      else unanchored += 1
+    }
+    return turnNumbers.size + unanchored
+  }, [tree, shownTree, ownTurns])
   const active = activeNodeId ?? tree.tree.rootNodeId
   const activePlaced = useMemo(() => layout.nodes.find(n => n.node.id === active), [layout, active])
   // When the tree opens with a focused node (e.g. after visiting its chat), bring it back into view once.
@@ -107,16 +124,30 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, expa
     const el = scroller.current
     if (el === null) return
     const inside = (nodeId: string): boolean => {
+      const hash = nodeId.indexOf("#")
+      if (hash > 0) {
+        const turn = Number(nodeId.slice(hash + 1))
+        const parentId = nodeId.slice(0, hash)
+        return shownTree.nodes.some(node => node.parentNodeId === parentId && node.anchor?.turn === turn)
+      }
+      // Any real node whose nearest root child is anchored on a turn belongs to that virtual turn node.
+      let childOfRoot: string | undefined
       let cursor: string | undefined = nodeId
       while (cursor !== undefined) {
         if (cursor === id) return true
-        cursor = shownTree.nodes.find(n => n.id === cursor)?.parentNodeId
+        const node = shownTree.nodes.find(n => n.id === cursor)
+        if (node?.parentNodeId === tree.tree.rootNodeId) childOfRoot = node.id
+        cursor = node?.parentNodeId
       }
-      return false
+      if (childOfRoot === undefined) return false
+      const entry = shownTree.nodes.find(n => n.id === childOfRoot)
+      const turn = entry?.anchor?.turn
+      return typeof turn === "number" && `${tree.tree.rootNodeId}#${turn}` === id
     }
     const rects: { x: number; y: number; width: number; height: number }[] = [
       ...layout.nodes.filter(n => inside(n.node.id)).map(n => ({ x: n.x, y: n.y, width: n.width, height: n.height })),
       ...layout.rows.filter(row => inside(row.nodeId)).map(row => ({ x: row.x, y: row.y, width: row.width, height: row.height })),
+      ...layout.turns.filter(turn => inside(turn.nodeId) || turn.childIds.some(childId => inside(childId))).map(turn => ({ x: turn.x, y: turn.y, width: turn.width, height: turn.height })),
     ]
     if (rects.length === 0) return
     const minX = Math.min(...rects.map(r => r.x))
@@ -188,6 +219,7 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, expa
     if (event.button !== 0) return
     if ((event.target as HTMLElement).closest(".sb-nodecard") !== null) return
     if ((event.target as HTMLElement).closest(".sb-treerow") !== null) return
+    if ((event.target as HTMLElement).closest(".sb-turnnode") !== null) return
     event.currentTarget.setPointerCapture(event.pointerId)
     dragRef.current = { kind: "pan", startX: event.clientX, startY: event.clientY, originX: viewport.x, originY: viewport.y, moved: false }
   }
@@ -233,6 +265,20 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, expa
   const onNodeClick = (id: string): void => {
     if (suppressClick.current) { suppressClick.current = false; return }
     openNode(id)
+  }
+
+  const onTurnOpenMain = (turn: number, seq: number | undefined): void => {
+    const rootNode = tree.tree.nodes.find(node => node.id === tree.tree.rootNodeId)
+    const parentSessionId = String(rootNode?.sessionId ?? sessionId)
+    const reference: StudyReference = {
+      parentSessionId,
+      sourceMessageId: seq === undefined ? `anchor-${turn}` : `turn-${seq}`,
+      sourceSeq: seq ?? 0,
+      sourceTurn: turn,
+      sourceKind: "turn",
+      quote: "",
+    }
+    void revealStudySource(shared.ctx, reference, shared)
   }
 
   const onSideAskRoot = async (): Promise<void> => {
@@ -315,6 +361,16 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, expa
               <path key={`${edge.from}-${edge.to}-${edge.fromTurn ?? ""}-${edge.kind ?? "child"}`} d={edgePath(edge)} fill="none" stroke="var(--dsw-alias-border-l3)" strokeWidth={1.5} />
             ))}
           </svg>
+          {layout.turns.map(turn => (
+            <TurnCard key={turn.id} turn={turn} open={expanded.has(turn.id)}
+              onToggle={() => {
+                if (!turn.hasChildren) return
+                const next = !expanded.has(turn.id)
+                if (next) revealRef.current = turn.id
+                onToggleExpanded(turn.id, next)
+              }}
+              onOpenMain={() => { onTurnOpenMain(turn.turn, turn.seq) }} />
+          ))}
           {layout.rows.map(row => (
             <div key={`${row.nodeId}-${row.turn}`} className="sb-treerow" data-study-turn-row={row.turn}
               title={row.question === "" ? `第 ${row.turn} 轮` : `第 ${row.turn} 轮 · ${row.question}`}
@@ -323,8 +379,9 @@ export function TreeView({ tree, sessionId, shared, activeNodeId, openNode, expa
             </div>
           ))}
           {layout.nodes.map(placed => {
-            const view = tree.nodes[placed.node.id]
+            const storedView = tree.nodes[placed.node.id]
             const isRoot = placed.node.id === tree.tree.rootNodeId
+            const view = isRoot && storedView !== undefined ? { ...storedView, childCount: rootEntryCount } : storedView
             const organize = (view?.kind ?? placed.node.kind) === "organize" || view?.displayTitle === "AI 整理笔记"
             return <NodeCard key={placed.node.id} placed={placed} view={view} active={placed.node.id === active}
               root={isRoot} organize={organize}

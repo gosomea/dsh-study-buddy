@@ -69,8 +69,9 @@
 | `TreeView` | `client/buddy/TreeView.tsx` | 会话树子视图 + 工具栏 |
 | `TreeCanvas` | `client/tree/TreeCanvas.tsx` | 布局 + SVG 连线 + 节点卡片 |
 | `NodeCard` | `client/tree/NodeCard.tsx` | 节点卡片：标题/摘要/状态/时间/笔记标记/操作菜单 |
-| `layout.ts` | `client/tree/layout.ts` | 纯函数：列深/纵向堆叠/折叠/父居中；D24 回合行（有子节点的 anchor.turn 分组）与两段连线 |
-| `collapse.ts` | `client/tree/collapse.ts` | 纯函数：默认折叠集合、祖先路径揭示、展开切换（D25） |
+| `TurnCard` | `client/tree/TurnCard.tsx` | 主线轮次卡片：`第 N 轮` + query（两行截断）+ 子卡数 + 跳主会话小入口（D26） |
+| `layout.ts` | `client/tree/layout.ts` | 纯函数：列深/纵向堆叠/折叠/父居中；D26 主线根层虚拟轮次节点；D24 侧问层回合行（有子节点的 anchor.turn 分组）与两段连线 |
+| `collapse.ts` | `client/tree/collapse.ts` | 纯函数：默认折叠集合、祖先路径揭示（含虚拟轮次节点）、展开切换（D25/D26） |
 | `NotesView` | `client/buddy/NotesView.tsx` | 笔记版本/生成/导出（预览走原生文件预览） |
 | `SettingsView` | `client/buddy/SettingsView.tsx` | 设置子视图（preset prompt/模板/范围/只读/目录） |
 
@@ -109,7 +110,7 @@ interface StudyNodeView extends StudyNode {
   status: 'draft'|'running'|'done'|'failed'|'stopped'|'missing'
   displayTitle: string             // 手动/整理标题 > 自身 DSH 会话标题 > 自身首问摘要 > 兜底
   lastAnswerExcerpt?: string
-  ownTurns?: { turn: number; question: string }[]  // D24：自身回合，供回合行
+  ownTurns?: { turn: number; question: string; seq?: number }[]  // D24/D26：自身回合，供轮次节点/回合行/跳主会话
   childCount: number
   forkSourceTurn?: number          // 来源条用
   lagCount?: number                // 父会话分叉后新增轮数
@@ -121,6 +122,7 @@ interface StudyTreeView { tree: StudyTree; nodes: Record<string, StudyNodeView> 
 
 ```ts
 { activeView: 'chat'|'tree'|'notes'|'settings'; activeNodeId?: string; expanded: string[] }（D25：默认折叠，存已展开节点；旧 `collapsed` 忽略）
+（D26：`expanded` 同时保存主线虚拟轮次节点 id `节点id#turn`；虚拟轮次节点不落盘、不进树文件。）
 树视口另存 `study-buddy.tree.<mainSessionId>`：`{ viewport:{x,y,scale}, offsets }`（D23/D20）。节点标题（D23）：手动/整理标题 > 自身 `session/title`（忽略继承前缀与旧合成标题）> 自身首问摘要 > 兜底。
 ```
 
@@ -151,6 +153,7 @@ interface StudyTreeView { tree: StudyTree; nodes: Record<string, StudyNodeView> 
 ### 5.3 树点节点
 
 - `activeNodeId=该节点` → `activeView='chat'`（切到侧问对话子视图并定位）。
+- 主线轮次节点（D26）：点轮次卡 → 展开/折叠该轮侧问卡；点右上角「在主会话查看该轮 ↗」→ 打开主会话并高亮该轮（`StudyNodeTurn.seq`）。
 
 ### 5.4 路径条 / 来源条导航
 

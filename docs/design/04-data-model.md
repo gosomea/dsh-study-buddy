@@ -77,6 +77,7 @@ export interface StudyNodeView extends StudyNode {
 export interface StudyNodeTurn {
   turn: number                        // 会话的真实轮号（侧问继承全局计数）
   question: string                    // 该轮首个人类问题（去掉 study_reference 标签）
+  seq?: number                        // D26：该轮 turn/start 的事件 seq（跳回主会话该轮用）
 }
 ```
 

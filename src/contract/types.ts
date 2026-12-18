@@ -22,6 +22,8 @@ export interface StudyNodeTurn {
   turn: number
   /** First human question of the turn, with study-reference tags removed. */
   question: string
+  /** Seq of the turn/start (or first human message) event, for jumping back to this turn (D26). */
+  seq?: number
 }
 
 /** One side-question node in a main conversation's session tree. */

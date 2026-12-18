@@ -201,3 +201,15 @@
   - 展开后自动最小平移：根展开后视口 `translate(195.5px, 311px)` → `translate(127px, 0px)`，9 张卡片中 7 张完整落入视口（其余 2 张超出，可继续滚轮/拖动）。全程无 console/pageerror。
 - 修复：根卡片此前带 `aria-disabled="true"` 导致其中的“展开/折叠”子按钮在自动化与辅助技术下被视为禁用；移除根卡片的 `aria-disabled`（根仍无 role/tabindex/onClick，不可点）。
 - 前次讨论 5 项回归：D24 已实现并有单测/3098 验证（语料 `parentNodeId/parentTitle`、HTML 完整 Markdown、直接模板嵌套归属、512 KB 截断与 warnings、提示词先 `study_read_tree`）；本次 `pnpm test` 再跑全部通过。
+
+### 会话树主线按轮次节点展开（D26，2026-12-19）
+
+- 本地检查：`pnpm check` 0 错误；`pnpm test` 22 文件 116 测试通过（更新 `layout.test.ts` 为 D26 轮次节点 8 项、`collapse.test.ts` 增加虚拟轮次路径 1 项、`corpus.test.ts` 断言 `ownTurns.seq`）；`pnpm build` 通过。
+- 3098 实测（Playwright + Edge，1440×900；先清掉该会话的 `study-buddy.*` localStorage）：
+  - 初始仍只显示根卡片（1 卡、0 轮次节点、0 回合行）；点根卡片展开后出现 4 个轮次节点（`第 1/2/3/4 轮`），尺寸 208×72，query 直接显示（如“为什么华为昇腾显卡供不应求？”），`title` 为完整“第 N 轮 · 问题”，每张节点含子卡数徽标（1/2/1/4）与右上角跳转入口 `↗`；无侧问的轮次也会显示（由数据含无子节点轮次时的单测覆盖）；`expanded: ["node_root"]`。
+  - 点第 4 轮节点展开：可见卡片 1→5、轮次节点保持 4、`expanded` 变为 `["node_root","node_root#4"]`，新增卡片为该轮的 4 张侧问卡；再点第 4 轮收起：卡片回到 1、`node_root#4` 从 `expanded` 移除。
+  - 展开后的侧问节点内部仍按 D24 显示回合行：展开“可以详细举个例子吗？”后出现 `第 5 轮` 回合行（`title` 为“第 5 轮 · 可以详细举个例子吗？”），侧问层没有新增轮次节点列。
+  - 路径自动展开：预设 `activeNodeId=node_3e7229d9…`（四级侧问节点）与空 `expanded` 进入树，`expanded` 自动补全为 `["node_root","node_root#4","node_5ed92967…","node_8062d10a…","node_7c3b9997…"]`，可见 8 张卡片、4 个轮次节点（仅第 4 轮 `open=true`）、3 个侧问层回合行，当前节点高亮且视口平移可见。
+  - 跳回主会话：点第 2 轮节点的 `↗` 入口后，主会话对话表面出现 6 个 `data-chat-turn=2` 节点（用户与助手回合行），无报错；定位走 `StudyReference{sourceTurn:2, sourceSeq:2 轮 turn/start 的 seq, sourceKind:'turn'}`。
+  - 全程 console error / pageerror 为空。
+- 说明：3098 里旧测试节点仍在；轮次节点为客户端派生视图，未改动 `.study/trees/*.json` 与会话语料。

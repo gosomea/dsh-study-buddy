@@ -1,6 +1,7 @@
 /** Pure expansion state for a default-collapsed session tree. */
 import type { StudyTree } from "../../contract/types.ts"
 import { pathTo } from "../../core/tree.ts"
+import { turnNodeId } from "./layout.ts"
 
 /** Ids of nodes that have at least one direct child in the given tree. */
 export function parentIdsOf(tree: StudyTree): Set<string> {
@@ -25,10 +26,18 @@ export function ancestorIds(tree: StudyTree, id: string): string[] {
   return pathTo(tree, id).slice(0, -1).map(node => node.id)
 }
 
-/** Expanded ids after revealing one node: its ancestors plus the manual expansions already present. */
+/** Expanded ids after revealing one node: its ancestors (plus the mainline turn nodes on the path) and the manual expansions already present. */
 export function revealInTree(tree: StudyTree, expanded: ReadonlySet<string>, id: string): Set<string> {
   const next = new Set(expanded)
-  for (const ancestor of ancestorIds(tree, id)) next.add(ancestor)
+  const path = pathTo(tree, id)
+  for (const ancestor of path.slice(0, -1)) {
+    next.add(ancestor.id)
+    // The direct child of the root is shown through its virtual mainline turn node (D26).
+    if (ancestor.id === tree.rootNodeId) {
+      const turn = path[1]?.anchor?.turn
+      if (typeof turn === "number") next.add(turnNodeId(ancestor.id, turn))
+    }
+  }
   return next
 }
 

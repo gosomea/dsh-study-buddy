@@ -68,6 +68,8 @@ function isHumanPrompt(event: CorpusEvent): boolean {
 export interface OwnTurn {
   /** Session-local turn number (forked sessions keep their inherited turn counter). */
   turn: number
+  /** Seq of the turn/start event (or the first human message when no turn/start preceded it). */
+  seq: number
   /** First human question of the turn, with study-reference tags removed. */
   question: string
 }
@@ -82,14 +84,14 @@ export function extractOwnTurns(events: readonly CorpusEvent[]): OwnTurn[] {
       const turn = (event.data as { turn?: number }).turn
       if (typeof turn !== "number") continue
       if (current !== undefined) turns.push(current)
-      current = { turn, question: "" }
+      current = { turn, seq: event.seq, question: "" }
       lastTurn = turn
     } else if (event.type === "user/message" && (current === undefined || current.question === "") && isHumanPrompt(event)) {
       const text = textOf(messageContent(event))
       if (text === "") continue
       if (current === undefined) {
         lastTurn += 1
-        current = { turn: lastTurn, question: "" }
+        current = { turn: lastTurn, seq: event.seq, question: "" }
       }
       current.question = studyReferenceQuestion(text)
     }
